@@ -34,17 +34,16 @@
  *
  * Rules of the road (the chip has no FPU and no libgcc): integers only, no float, no 64-bit division. */
 #include <stdint.h>
-static void app_idle(void);
 static void clock_rt(uint32_t st);
-#define LCD_IDLE app_idle                       /* while the screen's DMA runs: MIDI in (platform.c) */
 #define MIDI_RT_HOOK(st) clock_rt(st)           /* clock and transport as they arrive (usb.c, midi_uart.c): kit_clock.h */
 #define LCD_MIRROR 1                            /* what is painted also goes to FM-1 Mirror: kit_mirror.h */
-#define CV_MAX (240u * 240u)                    /* a view is drawn whole, then sent in one go */
+#define CV_MAX (240u * 240u)                    /* a view is drawn whole; screen_diff.h sends what moved */
 #define APP_NAME "TWIRL"                        /* the rescue, the crash screen and the backup say this */
 #define STORE_MAGIC 0x4C525754u                 /* "TWRL": our own settings, blobs and slots (store.h), never Dinghy's */
 #define BACKUP_TAG0 'T'                         /* kit_backup.h: our two letters */
 #define BACKUP_TAG1 'W'
 #include "platform.c"
+#include "screen_diff.h"
 
 /* ---- the song */
 #define NTRK 5u                                 /* 0 the drums, 1..4 pitched */
@@ -71,9 +70,11 @@ static void clock_rt(uint32_t st);
 
 typedef struct { uint8_t s, l, n, x; } note_t;  /* step, length in steps, pitch (MIDI) or drum; x: X_REC just recorded,
                                                  * the sequencer leaves it out once (it sounded under the finger); X_LOUD
-                                                 * an accent (kept with the song) */
+                                                 * an accent, X_SOFT a quiet one (kept with the song) */
 #define X_REC 1u
 #define X_LOUD 2u
+#define X_SOFT 4u
+#define X_DYN (X_LOUD | X_SOFT)                 /* (one of them, or neither) */
 typedef struct { uint8_t cnt[NTRK]; note_t n[NTRK][MAXN]; } pat_t;
 typedef struct {
     uint32_t ver;
@@ -408,7 +409,7 @@ static int song_ok(song_t *g)                   /* what was loaded is a song of 
                 note_t *q = &g->p[i].n[t][k];
                 if (q->s >= g->bars[i] * NSTEP || !q->l || q->s + q->l > g->bars[i] * NSTEP) return 0;
                 if (t ? (q->n < 12u || q->n > 119u) : q->n >= NDRUM) return 0;
-                q->x &= X_LOUD;                 /* (songs before accents had only X_REC here, never kept) */
+                q->x &= X_DYN;                  /* (songs before accents had only X_REC here, never kept) */
             }
         }
     return 1;
@@ -556,13 +557,21 @@ static const tabw_t TABW[] = {                  /* (fall: not 0, a held note die
 };
 static const uint16_t BR_TAB[9] = {2600, 4200, 6500, 9500, 14000, 19000, 25000, 32767, 32767};
 
-#define LOUD 2u                                 /* (with live: a note with an accent, half as loud again) */
+/* what a note is started with, beside live (1: under a finger): LOUD and SOFT, as X_LOUD and X_SOFT (half as loud again;
+ * five eighths); and how hard a MIDI keyboard's key was hit, VEL(1..127): 100 is as the FM-1's own keys, 127 as LOUD,
+ * and down to a quarter */
+#define LOUD X_LOUD
+#define SOFT X_SOFT
+#define VEL(v) ((uint32_t)(v) << 8)
 static int32_t trk_gain(uint32_t trk, int32_t peak, uint32_t live)
 {
     uint32_t l = song.lvl[trk] > 8u ? 8u : song.lvl[trk];
     int32_t g;
     if (!l && (live & 1u)) l = 3;               /* (a muted track is still heard under the fingers) */
     g = (peak * (int32_t)LVL_Q15[l]) >> 15;
+    if ((l = live >> 8 & 127u) != 0)
+        g = (g * (int32_t)(l <= 100u ? 56u + 2u * l : 256u + (l - 100u) * 128u / 27u)) >> 8;   /* (g is under 15 bits) */
+    if (live & SOFT) return (g * 5) >> 3;
     return live & LOUD ? g + (g >> 1) : g;
 }
 static int fm_rings(const voice_t *v) { return v->snd == S_BELL && !(v->var & FM_HELD); }   /* it dies away by itself */
@@ -955,16 +964,18 @@ static void click_render(int32_t *out, uint32_t n)
 
 /* the main loop asks for live notes here; the interrupt takes them at the start of its block */
 enum { EV_ON = 1, EV_OFF, EV_ALL_OFF, EV_HUSH };
-typedef struct { uint8_t type, trk, note, x; } ev_t;
+typedef struct { uint8_t type, trk, note, vel; } ev_t;
 static ev_t ev_q[32];
 static volatile uint32_t ev_w, ev_r;
-static void ev_put(uint32_t type, uint32_t trk, uint32_t note)
+static void ev_put_vel(uint32_t type, uint32_t trk, uint32_t note, uint32_t vel)   /* vel: 0, as the FM-1's keys */
 {
     uint32_t w = ev_w;
     if (w - ev_r >= 32u) return;                /* (full: a note is lost, nothing breaks) */
     ev_q[w & 31u].type = (uint8_t)type; ev_q[w & 31u].trk = (uint8_t)trk; ev_q[w & 31u].note = (uint8_t)note;
+    ev_q[w & 31u].vel = (uint8_t)vel;
     ev_w = w + 1u;
 }
+static void ev_put(uint32_t type, uint32_t trk, uint32_t note) { ev_put_vel(type, trk, note, 0); }
 static void ev_take(void)
 {
     uint32_t v;
@@ -973,7 +984,7 @@ static void ev_take(void)
         ev_r++;
         if (e.type == EV_ON) {
             if (e.trk >= NTRK) continue;
-            if (!e.trk) drum_trig(e.note, 0, 1); else voice_start(e.trk, e.note, 0, 0, 1);
+            if (!e.trk) drum_trig(e.note, 0, 1u | VEL(e.vel)); else voice_start(e.trk, e.note, 0, 0, 1u | VEL(e.vel));
         } else if (e.type == EV_OFF) {
             for (v = 0; v < NV; v++)
                 if (voice[v].on && voice[v].live && voice[v].trk == e.trk && voice[v].note == e.note)
@@ -1056,7 +1067,7 @@ static void gm_tick(uint32_t tick, uint32_t ofs)   /* (the interrupt) the rest o
             for (i = 0; i < cnt; i++) {
                 note_t q = p->n[tr][i];
                 if (q.s != st) continue;
-                if (!tr) drum_trig(q.n, ofs, q.x & X_LOUD); else voice_start(tr, q.n, ofs, (uint32_t)q.l * 6u - 1u, q.x & X_LOUD);
+                if (!tr) drum_trig(q.n, ofs, q.x & X_DYN); else voice_start(tr, q.n, ofs, (uint32_t)q.l * 6u - 1u, q.x & X_DYN);
             }
         }
     } else if (song.lvl[0]) {                   /* a tune: its beat */
@@ -1087,8 +1098,8 @@ static void seq_notes(uint32_t step, uint32_t ofs, uint32_t late)   /* the notes
             note_t q = p->n[t][i];
             if (q.s != step) continue;
             if (q.x & X_REC) { song.p[sq_pat].n[t][i].x = (uint8_t)(q.x & ~X_REC); continue; }
-            if (!t) drum_trig(q.n, ofs, q.x & X_LOUD);
-            else voice_start(t, q.n, ofs, (uint32_t)q.l * 6u - 1u - (late < q.l * 6u - 2u ? late : 0u), q.x & X_LOUD);
+            if (!t) drum_trig(q.n, ofs, q.x & X_DYN);
+            else voice_start(t, q.n, ofs, (uint32_t)q.l * 6u - 1u - (late < q.l * 6u - 2u ? late : 0u), q.x & X_DYN);
         }
     }
 }
@@ -1199,19 +1210,19 @@ enum { TK_OK, TK_INFO, TK_WARN, TK_DANGER };    /* done (green), a value (white)
 /* MIDI in plays the selected track (kit_midi.h has taken the channel and the pedal) */
 static uint32_t midi_held[4];
 static uint8_t midi_trk[128];
-static void midi_note(uint32_t on, uint32_t note)
+static void midi_note(uint32_t on, uint32_t note, uint32_t vel)
 {
     note &= 127u;
     if (on) {
         midi_held[note >> 5] |= 1u << (note & 31u);
         midi_trk[note] = ui.trk;
-        ev_put(EV_ON, ui.trk, ui.trk ? note : note % NDRUM);
+        ev_put_vel(EV_ON, ui.trk, ui.trk ? note : note % NDRUM, vel & 127u);
     } else if (midi_held[note >> 5] >> (note & 31u) & 1u) {
         midi_held[note >> 5] &= ~(1u << (note & 31u));
         ev_put(EV_OFF, midi_trk[note], note);
     }
 }
-#define MIDI_NOTE(on, note, vel) midi_note(on, note)
+#define MIDI_NOTE(on, note, vel) midi_note(on, note, vel)
 #define MIDI_PANIC() ev_put(EV_ALL_OFF, 0, 0)
 #include "kit_midi.h"
 #include "kit_mirror.h"                         /* FM-1 Mirror: the screen on a computer */
@@ -1681,6 +1692,7 @@ static uint32_t key_value(uint32_t k)           /* what key k plays on the selec
 static struct { uint8_t on, trk, n, ch, rec, rs, rpat, ld; uint32_t t0, tdn; } held[27];   /* (ch: the chord it put in;
                                                  * ld: 1 put in at the editor's cursor, an accent if held on, 2 it has one) */
 #define HOLD_LOUD 450u                          /* a key held this long in the editor: the notes it put in are LOUD */
+#define HOLD_SOFT 1200u                         /* and held on this long: SOFT instead */
 static uint32_t nheld, pending_adv;
 
 /* play along (the music and the tunes: further up, beside the sequencer) */
@@ -1868,19 +1880,20 @@ static void key_down(uint32_t k)
     }
     redraw = 1;
 }
-static void keys_poll(void)                     /* every pass: a key held on in the editor makes what it put in LOUD */
+static void keys_poll(void)                     /* every pass: a key held on in the editor makes what it put in LOUD,
+                                                 * and held on longer SOFT */
 {
     uint32_t k, j, m;
     for (k = 0; k < 27u; k++) {
         pat_t *p = &song.p[held[k].rpat % NPAT];
-        uint32_t ch = held[k].ch, t = held[k].trk;
-        if (!held[k].on || held[k].ld != 1u || fm1_ms - held[k].tdn < HOLD_LOUD) continue;
-        held[k].ld = 2;
+        uint32_t ch = held[k].ch, t = held[k].trk, x = held[k].ld == 1u ? X_LOUD : X_SOFT;   /* (ld: 1 plain, 2 LOUD, 3 SOFT) */
+        if (!held[k].on || !held[k].ld || held[k].ld > 2u || fm1_ms - held[k].tdn < (x == X_LOUD ? HOLD_LOUD : HOLD_SOFT)) continue;
+        held[k].ld++;
         for (j = 0; j < CHORD[ch].n; j++) {
             int i = (m = chord_n(ch, held[k].n, j)) != 255u ? note_find(p, t, held[k].rs, m) : -1;
-            if (i >= 0) p->n[t][i].x |= X_LOUD;
+            if (i >= 0) p->n[t][i].x = (uint8_t)((p->n[t][i].x & ~X_DYN) | x);
         }
-        say("LOUD", TK_INFO);
+        say(x == X_LOUD ? "LOUD" : "SOFT", TK_INFO);
         edited();
         redraw = 1;
     }
@@ -2651,9 +2664,11 @@ static void draw_edit(void)
         else if (n > top) g_rect(x, gy, 10, 2, col);               /* above the window, below it: a mark at the edge */
         else if (n + 11 < top) g_rect(x, gy + gh - 3, 10, 2, col);
         else note_block(x, gy + (top - n) * rh, (ne - ns) * 11 - 1, rh - 1, col);
-        if ((q->n[t][i].x & X_LOUD) && ns == (int32_t)q->n[t][i].s - (int32_t)s0 && (!t || (n <= top && n + 11 >= top)))   /* LOUD: a
-                                                 * stroke cut into its first step, as an accent mark */
-            g_rect(x + 4, (t ? gy + (top - n) * rh : gy + (int32_t)DROW[n % NDRUM] * rh + 2) + 3, 2, (t ? rh - 1 : rh - 4) - 6, K_GROUND);
+        if ((q->n[t][i].x & X_DYN) && ns == (int32_t)q->n[t][i].s - (int32_t)s0 && (!t || (n <= top && n + 11 >= top))) {
+            int32_t y = t ? gy + (top - n) * rh : gy + (int32_t)DROW[n % NDRUM] * rh + 2, h = t ? rh - 1 : rh - 4;
+            if (q->n[t][i].x & X_LOUD) g_rect(x + 4, y + 3, 2, h - 6, K_GROUND);   /* LOUD: a stroke cut into its first */
+            else g_rect(x + 2, y + (h >> 1) - 1, 6, 2, K_GROUND);                  /* step, upright; SOFT: one lying down */
+        }
     }
     d_step_cursor(c16, gy, gh - 1, t ? (ui.len > pat_steps(ui.pat) - ui.cur ? pat_steps(ui.pat) - ui.cur : ui.len) : 1u);
     if (playing_here()) d_playhead(sq_step % NSTEP, gy, gh - 1, ui.rec);
@@ -2887,14 +2902,8 @@ static void draw_boot(void)                     /* the mark, the name, the four 
     g_text_c(&TW_TINY, 120, 224, "MUSTACHEOS", K_TEXT_2);
 }
 
-static uint32_t idle_ok;
-static void app_idle(void)                      /* while the screen is sent: MIDI in keeps playing */
+static void render(uint32_t full)               /* (only when scr_free: full, a new viewer of FM-1 Mirror needs it all) */
 {
-    if (idle_ok) midi_poll(1);
-}
-static void render(void)
-{
-    idle_ok = 1;
     cv_begin(240, 240, TW_PAL[K_GROUND]);
     if (boot_on) draw_boot();
     else {
@@ -2911,8 +2920,7 @@ static void render(void)
         if ((int32_t)(toast_until - fm1_ms) > 0) d_toast();
         if (sq_beat) d_count();
     }
-    cv_blit(0, 0);
-    idle_ok = 0;
+    scr_show(full);
 }
 
 static void leds(void)
@@ -3148,7 +3156,7 @@ static void app_main(void)
     uint32_t wipe = 1;                          /* ARP held from switching on through the opening screen: back to new */
     uint32_t vt_arm = 1;                        /* FX held from switching on for a second: the voice test */
 
-    uint32_t any = 0;
+    uint32_t any = 0, full = 1;                 /* full: the next view goes out whole (screen_diff.h) */
 
     if (blob_load(0, &mysnd, sizeof mysnd) || mysnd.ver != MY_VER) { memset(&mysnd, 0, sizeof mysnd); mysnd.ver = MY_VER; }
     for (k = 0; k < NMY; k++)                   /* (the sounds kept: one that is not whole is not there) */
@@ -3169,7 +3177,7 @@ static void app_main(void)
     for (;;) {
         uint32_t keys, down, up, b, rel;
         int32_t e;
-        if (mirror_poll()) redraw = 1;          /* FM-1 Mirror opened: everything drawn again */
+        if (mirror_poll()) redraw = full = 1;   /* FM-1 Mirror opened: everything drawn again */
         if (backup_poll()) { platform_poll(); continue; }   /* a restore from the backup page: nothing else runs */
         platform_poll();
         clock_poll();
@@ -3246,9 +3254,13 @@ static void app_main(void)
             if (gm_judge && fm1_ms - gm_judge_t > 500u) { gm_judge = 0; redraw = 1; }
             if (f != gm_drawn) { gm_drawn = f; redraw = 1; }
         }
-        if (redraw) { redraw = 0; drawn = sig; render(); }
+        if (redraw && scr_free()) { redraw = 0; drawn = sig; render(full); full = 0; }   /* (the last view still going out:
+                                                 * the next is drawn when it has, as things then are; nothing waits) */
+        scr_pump();
 
-        /* the flash: an erase stalls the sound and the clock, so only when it is quiet */
+        /* the flash: an erase stalls the sound and the clock, so only when it is quiet, and
+         * the view is all there */
+        if (!scr_free()) continue;
         if (job) { if (quiet() && !clk_run) job_do(); }
         else if ((dirty || save_req) && quiet() && !clk_run && (save_req || fm1_ms - t_change > 2000u)) {
             int bad = song_store();

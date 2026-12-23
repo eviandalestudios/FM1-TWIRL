@@ -69,6 +69,8 @@ SHOTS = {            # tests/scripts/<name>.txt: the time of a shot -> the scree
     "tunel": {2000: "tunel-1", 3200: "tunel-2", 4600: "tunel-4", 5700: "tunel-6", 8300: "lessons-tunel"},
     # accents: a LOUD kick and a plain one on the drums; a LOUD C4 on LEAD
     "accent": {2900: "accent-drums", 5200: "accent-lead"},
+    # soft notes: a SOFT kick and a plain one on the drums; a SOFT C4 on LEAD
+    "soft": {3800: "soft-drums", 6800: "soft-lead"},
     # a picture for each sound: UFO, BOT, SEAL on LEAD's sound screen; SEAL's wave changed: NEW, the engine's picture
     "sndpics": {1700: "sndpic-ufo", 1900: "sndpic-bot", 2100: "sndpic-seal", 2300: "sndpic-new"},
     # level 0, a mute: BASS MUTED; the tracks, BASS grey; a key on it: BASS IS MUTED

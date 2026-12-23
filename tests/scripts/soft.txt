@@ -1,0 +1,29 @@
+# Soft notes, and how hard a MIDI key is hit. GLO ends the first lesson; PRESETS back to H (empty), EDIT, ALGORITHM to
+# the drums. A kick held on for 1.4 s on step 1: LOUD, then SOFT; a kick tapped on step 5. ALGORITHM to LEAD, SELECT to
+# step 9, C4 held on: SOFT. PLAY: the soft kick is quieter than the other. Then stopped, the drums again, and four kicks
+# over MIDI: velocity 127, 100, 50 and 1 (tests/soft_test.py hears build/host/twirl.wav). The stills are compared dot
+# for dot by tests/look_test.py soft.
+# (buttons: 6 EDIT, 7 GLO, 12 PLAY; encoders: 0 SELECT, 1 ALGORITHM, 6 PRESETS; keys: bit 0 = F3 (the kick), bit 7 = C4)
+300 btn 7
+500 enc 6 -1
+600 btn 6
+700 enc 1 -2
+1000 keys 0x1
+2400 keys 0
+2500 enc 0 3
+2600 keys 0x1
+2700 keys 0
+3800 shot
+3900 enc 1 2
+4000 enc 0 3
+4100 keys 0x80
+5500 keys 0
+6800 shot
+7000 btn 12
+8700 btn 12
+9000 enc 1 -2
+9500 midi 0x90 60 127
+10000 midi 0x90 60 100
+10500 midi 0x90 60 50
+11000 midi 0x90 60 1
+11500 end

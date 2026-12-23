@@ -98,6 +98,10 @@ tracks and in the editor alike. The firmware's still screens are held to `design
   with the song in the note's spare byte (`X_LOUD`), so no new song version. The FM-1's keys have no velocity, hence
   the hold; pressing the key again takes the note away as ever, FX undoes it. `tests/scripts/accent.txt` and
   `tests/accent_test.py` check it.
+- Soft notes: the same key held on for 1.2 s in all makes them SOFT instead (toast SOFT, after LOUD): five eighths as
+  loud, the stroke lying down (`X_SOFT`, in the same spare byte; an older Twirl plays such a note plain). A MIDI
+  keyboard's velocity is heard too, on the notes it plays live: 100 is as loud as the FM-1's own keys, 127 as LOUD, and
+  the lightest a quarter (`VEL`, `trk_gain`). `tests/scripts/soft.txt` and `tests/soft_test.py` check both.
 - EDIT again, in the editor: the cursor stays on its step after a key (STAY shows at the bottom left; toast CURSOR
   STAYS), to try notes out. On BASS, LEAD or KEYS the first key down then takes the place of the notes that start on
   that step (keys held together still add, the same key again still takes its note away, FX undoes); on the drums

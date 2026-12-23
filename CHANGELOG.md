@@ -3,6 +3,14 @@
 Every Twirl release. Identity: FM-1_928Y for release 0.Y. The base's own history is in
 [docs/DINGHY-CHANGELOG.md](docs/DINGHY-CHANGELOG.md).
 
+## Not yet released
+
+- **Soft notes.** In the editor, hold a key on past LOUD, for a little over a second, and the note is SOFT: it plays
+  quieter and its stroke lies down. A MIDI keyboard that feels how hard it is played is heard that way.
+
+- **A quicker screen.** Only what moved is sent to the display (a whole screen takes 77 ms, longer than a step at 200
+  BPM), so the picture keeps up at any tempo and the keys never wait for it.
+
 ## 0.2
 
 The second release (2026-12-15).

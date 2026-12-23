@@ -27,7 +27,7 @@ run "Twirl's wave pictures: the firmware's and the prototype's are what tools/wa
 run "Twirl's table waves (MUTE, REED, AAH, CLAV): the firmware's tables and the prototype's overtones are what tools/tab_waves.py gives" python3 tools/tab_waves.py --check
 run "Twirl's look, drawn: the screens that stand still (tests/scripts/look.txt)" sh tests/run_host.sh tests/scripts/look.txt
 run "Twirl's look, held: those screens against design/screens, dot for dot" python3 tests/look_test.py
-for s in lesson beat songl soundl recl mine bassl tunel songs rec new fullbeat chords stay take scale swing siren kit accent sndpics mute songpic grooves along long; do   # the eight lessons gone through, every step done as it asks;
+for s in lesson beat songl soundl recl mine bassl tunel songs rec new fullbeat chords stay take scale swing siren kit accent soft sndpics mute songpic grooves along long; do   # the eight lessons gone through, every step done as it asks;
                                                            # the songs; the count-in; back to new
     run "Twirl, tests/scripts/$s.txt: gone through on the host" sh tests/run_host.sh tests/scripts/$s.txt
     run "Twirl, tests/scripts/$s.txt: what it shows on the way against design/screens, dot for dot" python3 tests/look_test.py $s
@@ -49,6 +49,10 @@ run "Twirl's kit, played: the ten drums one after another (tests/scripts/kit.txt
 run "Twirl's kit, heard: each sounds, the toms low to high, the cymbals ring" python3 tests/kit_test.py
 run "Twirl's accents, played: a LOUD kick and a plain one (tests/scripts/accent.txt)" sh tests/run_host.sh tests/scripts/accent.txt
 run "Twirl's accents, heard: the LOUD kick half as loud again" python3 tests/accent_test.py
+run "Twirl's soft notes and velocity, played: a SOFT kick and a plain one; kicks over MIDI (tests/scripts/soft.txt)" sh tests/run_host.sh tests/scripts/soft.txt
+run "Twirl's soft notes and velocity, heard: SOFT quieter, a MIDI key as loud as it is hit" python3 tests/soft_test.py
+run "Twirl's screen, timed as the panel is: the demo song at 200 BPM (tests/scripts/screen.txt)" env DINGHY_LCD=1 sh tests/run_host.sh tests/scripts/screen.txt
+run "Twirl's screen keeps up: only what moved is sent, well inside a step (screen_diff.h)" python3 tests/screen_test.py
 run "Twirl's sounds, played: a note at each end of each knob, then every sound (tests/scripts/sound.txt)" sh tests/run_host.sh tests/scripts/sound.txt
 run "Twirl's sounds, measured: the knobs do what they are called, every sound sounds, no two are alike" python3 tests/sound_test.py
 run "MIDI clock sync: locked to a master for 5 minutes, no drift (kit_clock.h)" python3 tests/clock_sync_test.py
