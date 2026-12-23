@@ -84,10 +84,18 @@ static void fm1_led_key_glow(uint32_t id, int on) { if (on) host_glow |= (uint64
 
 /* the screen: 240 x 240 RGB565, as the ST7789 gets it (gfx.c sends the bytes swapped) */
 static uint16_t fb[240 * 240];
+static uint8_t lcd_other;                       /* (as lcd.c) */
+/* DINGHY_LCD=1: the screen takes the time the panel does (12 MHz, a bit a clock) and OUT-lcd.txt has a line for each
+ * piece sent: ms, x, y, width, height. Without it a piece is there at once */
+static int lcd_timed = -1;
+static uint64_t lcd_until;                      /* us */
+static int lcd_idle(void) { return (uint64_t)fm1_ms * 1000u >= lcd_until; }
 static void lcd_sync(void) {}
+static void lcd_sent(uint32_t x, uint32_t y, uint32_t w, uint32_t h);
 static void lcd_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
 {
     uint32_t i, j;
+    lcd_other = 1;
     for (j = y; j < y + h && j < 240u; j++)
         for (i = x; i < x + w && i < 240u; i++)
             fb[j * 240u + i] = c;
@@ -95,6 +103,7 @@ static void lcd_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
 static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *px)
 {
     uint32_t i, j;
+    lcd_sent(x, y, w, h);
     for (j = 0; j < h; j++)
         for (i = 0; i < w; i++)
             if (x + i < 240u && y + j < 240u) {
@@ -238,6 +247,17 @@ static void read_script(const char *path)
 }
 
 static const char *host_out = "build/host/dinghy";
+static void lcd_sent(uint32_t x, uint32_t y, uint32_t w, uint32_t h)
+{
+    static FILE *log;
+    if (lcd_timed < 0) {
+        lcd_timed = getenv("DINGHY_LCD") != 0;
+        if (lcd_timed) { char name[512]; snprintf(name, sizeof name, "%s-lcd.txt", host_out); log = fopen(name, "w"); }
+    }
+    if (!lcd_timed) return;
+    lcd_until = (uint64_t)fm1_ms * 1000u + (uint64_t)w * h * 16u / 12u + 10u;   /* (10 us: the window's commands) */
+    if (log) { fprintf(log, "%u %u %u %u %u\n", fm1_ms, x, y, w, h); fflush(log); }
+}
 static int16_t *wav;
 static uint32_t wav_n;
 

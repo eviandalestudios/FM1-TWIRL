@@ -12,6 +12,7 @@
 
 static uint8_t lcd_small[64];
 static uint8_t lcd_busy;           /* a lcd_data DMA may still run; CS is low */
+static uint8_t lcd_other;          /* lcd_fill has drawn on the panel (screen_diff.h: its copy is out of date) */
 #ifdef LCD_MIRROR                  /* (the app also sends what it paints elsewhere: FM-1 Mirror, kit/mirror.h) */
 static void lcd_mirror_window(uint32_t x0, uint32_t y0, uint32_t x1, uint32_t y1);
 static void lcd_mirror_px(const void *p, uint32_t n);   /* the pixels of a RAMWR, as sent (big-endian RGB565) */
@@ -35,6 +36,13 @@ static void lcd_sync(void)          /* finish the running transfer (before touch
     fm1_lcd_wait();
     fm1_lcd_deselect();
     lcd_busy = 0;
+}
+
+static int lcd_idle(void)           /* 1: nothing is being sent (never waits) */
+{
+    if (lcd_busy && fm1_lcd_done())
+        lcd_sync();
+    return !lcd_busy;
 }
 
 static void lcd_cmd(uint8_t c)
@@ -88,6 +96,7 @@ static void lcd_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
 {
     uint32_t i, n, k, sw;
     sw = (uint16_t)((c >> 8) | (c << 8));
+    lcd_other = 1;
     if (!w || !h || x >= 240u || y >= 240u)
         return;
     if (x + w > 240u)

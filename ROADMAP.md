@@ -3,7 +3,7 @@
 What comes next, in the order it should happen. Each step ends with something that can be checked. Sizes are rough:
 S is an evening, M a few, L a week or more.
 
-Last updated 2026-12-14 (the first hardware run and the voice test done; swing).
+Last updated 2026-12-23 (the screen sends only what moved; soft notes and velocity).
 
 ## Where Twirl stands
 
@@ -47,8 +47,11 @@ The aim: Twirl boots, plays and saves on a real unit, and comes off again.
       **The voice test** does it with numbers: FX held while switching on, then KNOB 1 for how many voices (up to
       24), KNOB 2 for the sound, PLAY for the drums on top. Find, for the dearest sound with the drums, the most
       voices whose WORST stays under 50 and BROKE UP at 0; that is how many the tracks can share (`NV_USE`).
-- [ ] **Screen speed:** a view is drawn whole and sent on every step. At 200 BPM that is a full screen every 75 ms.
-      If it lags or the keys feel slow, redraw only what moved: the playhead's column, the lane that changed. (M)
+- [x] **Screen speed:** only the parts of a view that changed are sent (`screen_diff.h`), some 4 ms a step while it plays
+      where a whole screen takes 77, and the keys do not wait for it. Counted on a computer that sends as slowly as the
+      panel does (`tests/screen_test.py`). (2026-12-23)
+- [ ] Look at it on the FM-1: at 200 BPM on the tracks, in the editor and in PLAY ALONG, does the picture keep up, and
+      is nothing of an old screen left behind? (S)
 - [ ] Saving: make a song, switch off, switch on. Then the same after an install of another firmware and back. (S)
 - [ ] MIDI in plays the selected track; the MIDI clock runs the transport. (S)
 - [ ] The lessons' lights: the button a step asks for blinks, the keys it asks for glow. And back to new: ARP held
@@ -116,7 +119,9 @@ Roughly in order of how much they add for how much they cost.
 - [x] A bigger kit: high and low tom, crash and ride; the drum editor shows ten rows of 16 with the small pictures,
       and a beat, FILL, uses them. (2026-12-14)
 - [x] Louder notes (an accent): a key held on for half a second in the editor makes its note LOUD, half as loud
-      again, marked with a stroke. (Softer notes, and velocity from a keyboard that has it, are still to come.)
+      again, marked with a stroke.
+- [x] Softer notes: the key held on for a little over a second makes it SOFT; and velocity from a MIDI keyboard, on the
+      notes it plays. (2026-12-23)
 - [x] Swing: KNOB 3 on the song's screen, SWING 1 to 3; the second eighth of each beat comes late (58, 67 or 75 %),
       the sixteenths either side of it half as much, so eighths swing and sixteenths stay in order. The song's
       screen says SWING 2 under the tempo. (2026-12-14)

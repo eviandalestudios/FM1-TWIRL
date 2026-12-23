@@ -26,6 +26,7 @@ static void fm1_lcd_send_cmd(uint8_t c)
     }
 }
 static void fm1_lcd_send_data(const void *p, uint32_t n) { pend = p, pend_n = n; }
+static int fm1_lcd_done(void) { return 1; }
 static void fm1_lcd_wait(void)                  /* the DMA's bytes land here, as the panel takes them */
 {
     uint32_t i;

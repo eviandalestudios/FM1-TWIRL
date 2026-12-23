@@ -30,8 +30,8 @@ Twirl is an unofficial firmware. It is not made or endorsed by M-VAVE.
   placed by relative pitch; the drum lane draws each hit as a picture of its drum, low drums at the bottom.
 - **Note editor:** the selected track as piano-roll blocks. A key drops a note at the cursor, and the cursor moves on
   when the keys are let go, so a chord lands on one step. Hold a key on for half a second and the note is LOUD (an
-  accent: half as loud again, marked with a stroke). On the drum track the rows are the ten drums, each
-  named by its picture.
+  accent: half as loud again, marked with a stroke); hold it on a little longer and it is SOFT (the stroke
+  lies down). On the drum track the rows are the ten drums, each named by its picture.
 - **Song:** eight patterns, A to H, chained into a song of up to 16 bars.
 - **Twenty-five sounds and a ten-piece drum kit** (kick, three toms, snare, clap, two hats, crash, ride): BEEP, FLUTE, BUZZ, BELL, BASS, and seventeen more made from the same
   five (GAME, HONK, MOON, UFO, HORN, BEES, STAR, XYLO, HARP, PIPES, TUBA, and four whose pitch slides into the

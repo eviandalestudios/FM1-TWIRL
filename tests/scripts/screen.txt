@@ -1,0 +1,8 @@
+# How much of the screen is sent while it plays, for tests/screen_test.py (run with DINGHY_LCD=1: the screen takes the
+# time the panel does). GLO ends the first lesson; KNOB 2 up to 200 BPM, the fastest; PLAY on the tracks, then EDIT.
+# (buttons: 6 EDIT, 7 GLO, 12 PLAY; encoders: 3 KNOB 2)
+300 btn 7
+500 enc 3 50
+2000 btn 12
+4500 btn 6
+7000 end

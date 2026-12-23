@@ -5,6 +5,12 @@ Every Twirl release. Identity: FM-1_928Y for release 0.Y. The base's own history
 
 ## Unreleased
 
+- **Soft notes.** In the editor, hold a key on past LOUD, for a little over a second, and the note is SOFT: it plays
+  quieter and its stroke lies down. A MIDI keyboard that feels how hard it is played is heard that way.
+
+- **A quicker screen.** Only what moved is sent to the display (a whole screen takes 77 ms, longer than a step at 200
+  BPM), so the picture keeps up at any tempo and the keys never wait for it.
+
 - **A poppier first song.** The song Twirl starts with is a new dance-pop tune of our own: 120 BPM, a kick on every
   beat with claps, a bouncing bass, bright chords on KEYS and a hook on LEAD, over three patterns (A B A C). It is there
   on a new FM-1 and after Back to new; songs already kept are not touched.
