@@ -3,7 +3,9 @@
 Every Twirl release. Identity: FM-1_928Y for release 0.Y. The base's own history is in
 [docs/DINGHY-CHANGELOG.md](docs/DINGHY-CHANGELOG.md).
 
-## Unreleased
+## 0.3
+
+The third release (2026-12-23). Tried on a real FM-1 before it was released.
 
 - **Soft notes.** In the editor, hold a key on past LOUD, for a little over a second, and the note is SOFT: it plays
   quieter and its stroke lies down. A MIDI keyboard that feels how hard it is played is heard that way.

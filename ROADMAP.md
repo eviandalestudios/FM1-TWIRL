@@ -50,8 +50,7 @@ The aim: Twirl boots, plays and saves on a real unit, and comes off again.
 - [x] **Screen speed:** only the parts of a view that changed are sent (`screen_diff.h`), some 4 ms a step while it plays
       where a whole screen takes 77, and the keys do not wait for it. Counted on a computer that sends as slowly as the
       panel does (`tests/screen_test.py`). (2026-12-23)
-- [ ] Look at it on the FM-1: at 200 BPM on the tracks, in the editor and in PLAY ALONG, does the picture keep up, and
-      is nothing of an old screen left behind? (S)
+- [x] Looked at on the FM-1, playing at 200 BPM: no trouble seen. (Eric, 2026-12-23)
 - [ ] Saving: make a song, switch off, switch on. Then the same after an install of another firmware and back. (S)
 - [ ] MIDI in plays the selected track; the MIDI clock runs the transport. (S)
 - [ ] The lessons' lights: the button a step asks for blinks, the keys it asks for glow. And back to new: ARP held
@@ -171,6 +170,7 @@ Then:
       "Built from source on GitHub" key.
 - [x] Tag `v0.1` (2026-12-06): released `twirl.fwsc`, attested by `zvenson/fm1-build@v1`.
 - [x] Tag `v0.2` (2026-12-15): five tracks, the bigger kit, new sounds, swing, accents, song pictures, eight lessons.
+- [x] Tag `v0.3` (2026-12-23): the poppier first song, a quicker screen, soft notes, MIDI velocity.
 - [x] Send the form at thefirmwarehub.com/submit (2026-12-06); `verify` (hub-f7a4a211) in `fmhub.json`. Eric still
       opens the confirmation link in the hub's e-mail: the check starts only then.
 - [ ] Nice to have on the card: the quick-reference card as `cheat`, the prototype hosted somewhere public as
