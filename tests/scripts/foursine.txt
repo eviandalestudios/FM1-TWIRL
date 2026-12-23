@@ -1,0 +1,213 @@
+# The five four-sine sounds, to listen to: LEAD's sound open (ENV), PRESETS on to PIANO, then for each a line of our own
+# and a chord held (SLAP two octaves down); then the demo song as it comes, and again with SLAP on BASS, BRASS on LEAD,
+# PIANO on KEYS and CLOUD on PAD. (buttons: 0 OCT-, 1 OCT+, 4 ENV, 7 GLO, 11 SEQ, 12 PLAY; encoders: 1 ALGORITHM, 6 PRESETS)
+300 btn 7
+400 btn 4
+500 enc 6 25
+# PIANO
+1000 keys 0x80
+1225 keys 0
+1250 keys 0x800
+1350 keys 0
+1375 keys 0x4000
+1475 keys 0
+1500 keys 0x40000
+1725 keys 0
+1750 keys 0x10000
+1975 keys 0
+2000 keys 0x4000
+2225 keys 0
+2250 keys 0x800
+2350 keys 0
+2375 keys 0x200
+2475 keys 0
+2500 keys 0x800
+2975 keys 0
+3000 keys 0x80
+3225 keys 0
+3250 keys 0x800
+3350 keys 0
+3375 keys 0x4000
+3475 keys 0
+3500 keys 0x40000
+3725 keys 0
+3750 keys 0x10000
+3975 keys 0
+4000 keys 0x4000
+4225 keys 0
+4250 keys 0x800
+4350 keys 0
+4375 keys 0x200
+4475 keys 0
+4500 keys 0x800
+4975 keys 0
+5300 keys 0x44880
+6700 keys 0
+6800 keys 0x891000
+8200 keys 0
+9800 enc 6 1
+# BRASS
+10100 keys 0x4000
+10200 keys 0
+10225 keys 0x4000
+10325 keys 0
+10350 keys 0x80000
+10575 keys 0
+10725 keys 0x40000
+10825 keys 0
+10850 keys 0x4000
+11075 keys 0
+11100 keys 0x10000
+11200 keys 0
+11225 keys 0x4000
+11325 keys 0
+11350 keys 0x800
+11575 keys 0
+11600 keys 0x4000
+12075 keys 0
+12100 keys 0x4000
+12200 keys 0
+12225 keys 0x4000
+12325 keys 0
+12350 keys 0x80000
+12575 keys 0
+12725 keys 0x40000
+12825 keys 0
+12850 keys 0x4000
+13075 keys 0
+13100 keys 0x10000
+13200 keys 0
+13225 keys 0x4000
+13325 keys 0
+13350 keys 0x800
+13575 keys 0
+13600 keys 0x4000
+14075 keys 0
+14400 keys 0x44880
+15800 keys 0
+15900 keys 0x891000
+17300 keys 0
+18900 enc 6 1
+# SLAP
+19200 btn 0
+19300 btn 0
+19500 keys 0x80
+19600 keys 0
+19750 keys 0x80
+19850 keys 0
+19875 keys 0x80000
+19975 keys 0
+20125 keys 0x10000
+20225 keys 0
+20250 keys 0x80000
+20350 keys 0
+20500 keys 0x1000
+20600 keys 0
+20750 keys 0x1000
+20850 keys 0
+20875 keys 0x1000
+20975 keys 0
+21000 keys 0x4000
+21100 keys 0
+21250 keys 0x40000
+21350 keys 0
+21375 keys 0x200000
+21475 keys 0
+21500 keys 0x80
+21600 keys 0
+21750 keys 0x80
+21850 keys 0
+21875 keys 0x80000
+21975 keys 0
+22125 keys 0x10000
+22225 keys 0
+22250 keys 0x80000
+22350 keys 0
+22500 keys 0x1000
+22600 keys 0
+22750 keys 0x1000
+22850 keys 0
+22875 keys 0x1000
+22975 keys 0
+23000 keys 0x4000
+23100 keys 0
+23250 keys 0x40000
+23350 keys 0
+23375 keys 0x200000
+23475 keys 0
+25300 btn 1
+25400 btn 1
+25600 enc 6 1
+# CLOUD
+25900 keys 0x800
+26625 keys 0
+26650 keys 0x4000
+27375 keys 0
+27400 keys 0x200000
+28375 keys 0
+28700 keys 0x44880
+30100 keys 0
+30200 keys 0x891000
+31600 keys 0
+33200 enc 6 1
+# MAGIC
+33500 keys 0x80
+33600 keys 0
+33625 keys 0x800
+33725 keys 0
+33750 keys 0x4000
+33850 keys 0
+33875 keys 0x80000
+33975 keys 0
+34000 keys 0x800000
+34225 keys 0
+34250 keys 0x200000
+34350 keys 0
+34375 keys 0x40000
+34475 keys 0
+34500 keys 0x4000
+34600 keys 0
+34625 keys 0x800
+35100 keys 0
+35125 keys 0x80
+35225 keys 0
+35250 keys 0x800
+35350 keys 0
+35375 keys 0x4000
+35475 keys 0
+35500 keys 0x80000
+35600 keys 0
+35625 keys 0x800000
+35850 keys 0
+35875 keys 0x200000
+35975 keys 0
+36000 keys 0x40000
+36100 keys 0
+36125 keys 0x4000
+36225 keys 0
+36250 keys 0x800
+36725 keys 0
+37050 keys 0x44880
+38450 keys 0
+38550 keys 0x891000
+39950 keys 0
+# the demo song, as it comes
+41550 enc 6 -29
+41650 btn 11
+41750 btn 12
+49850 btn 12
+50900 btn 4
+# and with four of them
+51250 enc 1 -1
+51350 enc 6 23
+51450 enc 1 1
+51550 enc 6 26
+51650 enc 1 1
+51750 enc 6 15
+51850 enc 1 1
+51950 enc 6 21
+52050 shot
+52100 btn 11
+52150 btn 12
+68250 btn 12
+70550 end

@@ -1,0 +1,9 @@
+# What the four-sine voice costs: ten voices at once (ten keys held from before the count starts to the end) of
+# PIANO (KNOB 3 on by 25): four sines read from a table, two of them bending the other two.
+#   DINGHY_PERF=1 sh tests/run_host.sh tests/scripts/perf-piano.txt
+# prints the instructions a sample, where the computer counts them (Dinghy's yardstick: about 1000 to 1500 fit the
+# FM-1's audio interrupt); where it does not, python3 tests/perf_count.py counts them under valgrind.
+# (encoders: 4 KNOB 3; keys: bits 0..9)
+100 enc 4 25
+200 keys 0x3FF
+5000 end
