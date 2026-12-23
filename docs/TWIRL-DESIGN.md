@@ -739,8 +739,11 @@ The sounds there were are as they were.
   block at their longest, a hair over the half the base asks for; nothing broke up. (The voice test showed 506 and 511:
   it counted in thousandths. It now counts in hundredths, as it says.) So the voice was made lighter with the same
   sound, sample for sample: a pair at a time, then the level, and a sine table with each point's step beside it. Ten
-  voices count about 830 and 900 instructions a sample under valgrind, a fifth less. **To be timed again.**
-- Nobody has heard them yet: the patches were made from how such sounds are built and measured on a computer.
+  voices count about 830 and 900 instructions a sample under valgrind, a fifth less; the FM-1 then
+  took 44 (PIANO) and 43 (CLOUD) of 100.
+- **SEAL**, timed the same way that day, took 52: it was the heaviest of all. Its choir now goes in passes too, sample
+  for sample the same: 865 instructions a sample where it counted about 1110. Not yet timed again.
+- Eric heard them on a computer on 2026-12-23 ("they sound good"). The patches were made from how such sounds are built and measured on a computer.
   `tests/scripts/foursine.txt` plays each, then the demo song with four of them; `tests/fm_test.py` measures them.
 
 ## A bigger kit
