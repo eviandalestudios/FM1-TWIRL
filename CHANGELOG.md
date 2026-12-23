@@ -3,6 +3,12 @@
 Every Twirl release. Identity: FM-1_928Y for release 0.Y. The base's own history is in
 [docs/DINGHY-CHANGELOG.md](docs/DINGHY-CHANGELOG.md).
 
+## Unreleased
+
+- **A poppier first song.** The song Twirl starts with is a new dance-pop tune of our own: 120 BPM, a kick on every
+  beat with claps, a bouncing bass, bright chords on KEYS and a hook on LEAD, over three patterns (A B A C). It is there
+  on a new FM-1 and after Back to new; songs already kept are not touched.
+
 ## 0.2
 
 The second release (2026-12-15).

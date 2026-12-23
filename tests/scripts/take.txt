@@ -5,8 +5,8 @@
 300 btn 7
 400 btn 13
 2400 btn 12
-4940 keys 0x200
-5090 keys 0
+4515 keys 0x200
+4640 keys 0
 5400 btn 12
 5600 shot
 5700 btn 2

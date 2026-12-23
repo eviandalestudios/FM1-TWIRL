@@ -1,5 +1,5 @@
 # The lesson MAKE A BEAT, start to end: GLO ends the first lesson, GLO shows the lessons, SELECT to the second, GLO
-# starts it in the first empty pattern (C) on the drums. EDIT; a kick on 1 2 3 4, PLAY and PLAY to hear it; a snare
+# starts it in the first empty pattern (D) on the drums. EDIT; a kick on 1 2 3 4, PLAY and PLAY to hear it; a snare
 # on 2 and 4, PLAY, PLAY; four hats in between; PLAY, PLAY: WELL DONE. The stills on the way are compared dot for dot
 # by tests/look_test.py beat.
 # (buttons: 6 EDIT, 7 GLO, 12 PLAY; encoders: 0 SELECT; keys: bit 0 = F3 the kick, bit 4 = A3 the snare, bit 7 = C4

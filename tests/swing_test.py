@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 euskali
 """Swing, timed: tests/scripts/swing.txt played on the host (build/host/twirl.wav): a hat on every step of a bar, at
-100 BPM (a step 150 ms, a tick 25 ms), SWING 2. The second eighth of each beat comes 4 ticks late (100 ms), the
-sixteenths either side of it 2 ticks (50 ms): the hats land at 0, 200, 400 and 500 ms of each beat (600 ms).
+120 BPM (a step 125 ms, a tick 20.8 ms), SWING 2. The second eighth of each beat comes 4 ticks late (83 ms), the
+sixteenths either side of it 2 ticks (42 ms): the hats land at 0, 167, 333 and 417 ms of each beat (500 ms).
 
     sh tests/run_host.sh tests/scripts/swing.txt && python3 tests/swing_test.py
 """
@@ -38,10 +38,10 @@ def main():
     if len(on) < 16:
         raise SystemExit("swing: %d hats heard, not 16 or more" % len(on))
     got = [[t - on[b * 4] for t in on[b * 4:b * 4 + 4]] for b in range(4)]   # each beat from its own first hat
-    bad = [(b + 1, g) for b, g in enumerate(got) if any(abs(x - y) > 3 for x, y in zip(g, (0, 200, 400, 500)))]
+    bad = [(b + 1, g) for b, g in enumerate(got) if any(abs(x - y) > 3 for x, y in zip(g, (0, 167, 333, 417)))]
     print("swing: the hats of each beat at", got, "ms")
     if bad:
-        raise SystemExit("swing: hats off where SWING 2 puts them (0, 200, 400, 500 ms): beats %s" % bad)
+        raise SystemExit("swing: hats off where SWING 2 puts them (0, 167, 333, 417 ms): beats %s" % bad)
     print("swing: 16 hats, each within 3 ms of where SWING 2 puts it")
 
 if __name__ == "__main__":
