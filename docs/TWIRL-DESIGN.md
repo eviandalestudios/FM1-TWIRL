@@ -143,7 +143,7 @@ in the prototype). SELECT picks one on the sound's screen, in this order:
 | THIN | BEEP | a pulse an eighth wide |
 | SOFT | FLUTE | the triangle |
 | SAW | BUZZ | the saw |
-| SAWS | BUZZ | two saws 13 cents apart, beating against each other |
+| SAWS | BUZZ | two saws 13 cents apart, beating against each other, one more to the left and one to the right |
 | BELL | BELL | the second sine 3.5 times the first |
 | GLASS | BELL | 7 times |
 | WOOD | BELL | 4 times |
@@ -745,6 +745,34 @@ The sounds there were are as they were.
   for sample the same: 865 instructions a sample where it counted about 1110. Not yet timed again.
 - Eric heard them on a computer on 2026-12-23 ("they sound good"). The patches were made from how such sounds are built and measured on a computer.
   `tests/scripts/foursine.txt` plays each, then the demo song with four of them; `tests/fm_test.py` measures them.
+
+## Cleaner sounds
+
+Eric asked (2026-12-23) for every sound to have the best fidelity the chip can give, after the four-sine sounds came.
+The sounds are the same ones, made better; songs and MY sounds are kept as they were and play with them.
+
+- **Clean edges (BEEP, FLUTE, BUZZ, BASS, SYNC, VOX):** a square or a saw drawn frame by frame has overtones past what
+  44.1 kHz can hold, and they fold back as false tones: at C7 the loudest under the note was 7 dB below it in BUZZ, 24
+  in BEEP. Each wave is still drawn the plain way, then the 12 frames around each jump or corner are mended from a small
+  table (`edges` in `twirl.c`; `TAB_STEP` and `TAB_BEND`, from `tools/tab_waves.py`). It costs by the edge, not by the
+  frame. The false tones are now more than 60 dB down, but for BOT, whose fuzz makes some of its own (34 dB, was 19).
+  From C8 up the triangles are a few sines, cheaper than so many corners.
+- **Smooth moves:** a slide, a wobble or the siren moved the pitch once a block (5.8 ms); a moving pitch now goes in
+  steps of 64 frames, or 32 for a slide or the siren. BUZZ's filter and BELL's bend move frame by frame, BOT's sweep as
+  each cycle starts. The filters work before the level is put on, so a quiet note is filtered as finely as a loud one.
+- **BELL, GLASS, WOOD, PLUCK:** the two sines again, a hair sharp (3 cents) and softer, a little to the right: a
+  shimmer. ORGAN's second two are added on the left and taken off on the right, so it turns slowly and holds steady.
+  High notes are bent no further than stays under 20 kHz.
+- **Drums:** the kick's and the toms' levels fall smoothly, their sines are read from the table, and the ride's ping is
+  sines, not squares.
+- **The output (`out_top` in `platform.c`):** the MASTER knob's result keeps 24 bits, where it was cut to 16 first; and
+  what goes over three quarters of full scale is bent towards it, not cut flat.
+- **As they were:** SEAL, SAX, CLAV and the four-sine sounds, made clean from the start. SEAL's two side voices are still
+  read at the nearest point of their table: reading between would put it over half a block again.
+- **Cost:** 16 voices under valgrind, instructions a sample, before and after: BEEP 315, 546; BASS 506, 760; BEES 475,
+  1128; BOT 811, 1133; BELL and PIPES 1069, about 1490; PIANO 1357, 1393; the ten drums at once 459, 502. PIANO at 1357 took 44
+  of 100 on the FM-1 with the drums, so the dearest should stay under 50. Not yet timed on the chip.
+- `tests/clean_test.py` measures it.
 
 ## A bigger kit
 

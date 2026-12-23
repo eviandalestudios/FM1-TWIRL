@@ -565,6 +565,8 @@ typedef struct {
     int32_t mv[3], mp[3], mt[3];                /* S_FM: how far each pair is bent and how loud the second is: now, at
                                                  * the last block's end, where it goes */
     int32_t fb, fm, fm0;                        /* S_FM: the last sine's own feedback, and its last two samples */
+    uint32_t inc0;                              /* the pitch step the last block ended on (0: a note just started) */
+    int32_t k0;                                 /* what a filter (S_BUZZ), a bend (S_BELL) or the sweep (S_SYNC) was then */
 } voice_t;
 static voice_t voice[NV];
 static uint32_t nv_use = NV_USE;
@@ -639,6 +641,15 @@ static int32_t trk_gain(uint32_t trk, int32_t peak, uint32_t live)
     return live & LOUD ? g + (g >> 1) : g;
 }
 static int fm_rings(const voice_t *v) { return v->snd == S_BELL && !(v->var & FM_HELD); }   /* it dies away by itself */
+#define INC_TOP 0x74000000u                     /* 20 kHz, as a pitch step: nothing is made above it */
+/* how far a sine may be bent (a phase of 32 bits to a sine of 15) by one m halves of the note's pitch up, so that what
+ * comes of it stays under 20 kHz: bent by I radians it reaches I + 1 benders over its own pitch. A bend under 0.4
+ * reaches hardly past the first, so that much is let be while the first fits */
+static int32_t bend_most(uint32_t inc, uint32_t m)
+{
+    uint32_t im = (inc >> 9) * m + 1u, c = inc < INC_TOP ? ((INC_TOP - inc) >> 4) / im : 0u;   /* (benders, in 1/16) */
+    return c < 16u ? 0 : c < 22u ? 6 * FM_RAD16 : (int32_t)(c > 400u ? 384u : c - 16u) * FM_RAD16;
+}
 static uint32_t voice_inc2(const voice_t *v, uint32_t inc)      /* the second wave's step, from the first's */
 {
     if (v->snd == S_BELL) return (inc >> 1) * (v->var & 127u);  /* the bell's second sine */
@@ -682,11 +693,12 @@ static void voice_start(uint32_t trk, uint32_t note, uint32_t wait, uint32_t tic
     p->wob = (uint8_t)wb;
     p->bq = sl->bend; p->bk = sl->glide;
     p->siren = sl->siren; p->lph = 0;
+    p->inc0 = 0;
     p->tone2 = 0;
     switch (snd) {
     case S_BEEP: p->tone = BR_BEEP[br]; break;
     case S_FLUTE: p->tone = BR_FLUTE[br]; p->tone2 = br > 4u ? (int32_t)(br - 4u) * 20 : 0; break;   /* (the square in it, of 256) */
-    case S_BUZZ: p->tone = BR_BUZZ_LO[br]; p->env = BR_BUZZ_HI[br]; break;
+    case S_BUZZ: p->tone = BR_BUZZ_LO[br]; p->env = p->k0 = BR_BUZZ_HI[br]; break;
     case S_VOX: {                               /* a vowel's two resonances (Hz: OO 300/870, OH 430/820, AW 570/840,
                                                  * UH 640/1190, AH 730/1090, A 660/1720, EH 530/1840, AY 400/2100, EE
                                                  * 270/2290), as 2 sin(pi f / 44100) in Q15 */
@@ -698,9 +710,18 @@ static void voice_start(uint32_t trk, uint32_t note, uint32_t wait, uint32_t tic
     }
     case S_BELL:                                /* (the second sine starts in step with the first: a sound whose
                                                  * second is a whole number of times the first is the same every time) */
-        p->tone = BR_BELL[br]; p->env = 32767; p->ph2 = (p->ph >> 1) * (sd->var & 127u); break;
+        p->tone = BR_BELL[br]; p->env = 32767; p->ph2 = (p->ph >> 1) * (sd->var & 127u);
+        k = (uint32_t)bend_most(p->inc, sd->var & 127u);
+        if (p->tone > (int32_t)k) p->tone = (int32_t)k;
+        if (!p->on) {                           /* (the second two; an organ's a quarter of a cycle behind, voice_run) */
+            p->ph3 = sd->var & FM_HELD ? p->ph - 0x40000000u : p->ph; p->ph4 = (p->ph3 >> 1) * (sd->var & 127u);
+        }
+        p->k0 = p->tone;
+        break;
     case S_SYNC:                                /* the sweep: from the note's own pitch up to HI, then down to LO */
-        p->tone = BR_SYNC_HI[br]; p->tone2 = BR_SYNC_LO[br]; p->env = 256; p->bp = 0; break;
+        p->tone = BR_SYNC_HI[br]; p->tone2 = BR_SYNC_LO[br]; p->env = 256; p->bp = 0;
+        if (!p->on) p->k0 = 256;
+        break;
     case S_TAB: {                               /* the octave's tables; back to how a note starts (a note played again
                                                  * over one still sounding: most of the way, so it speaks again) */
         uint32_t o = note / 12u;
@@ -778,92 +799,169 @@ static void voice_block(voice_t *v)             /* once a block: what moves slow
                    else if (amp > g) { ea += (uint32_t)rel; amp -= (int32_t)(ea >> 16); ea &= 0xFFFFu; if (amp < g) amp = g; } } while (0)
 #define MIX(s) do { out[2u * i] += (s); out[2u * i + 1u] += (s); } while (0)
 #define SINE_AT(p) ((int32_t)(int16_t)TAB_SINE[(p) >> 24] + (((TAB_SINE[(p) >> 24] >> 16) * (int32_t)((p) >> 10 & 0x3FFFu)) >> 14))
-#define SYNC_SQ 16384
-#define SYNC_DRIVE 384
+#define SYNC_SQ 8192                            /* (the square under the sync saw, of the saw's 16384) */
+#define SYNC_DRIVE 768
 #define SYNC_LP 12000
 static int32_t au_a[HALF_FRAMES], au_b[HALF_FRAMES];   /* a voice on its way, where it takes more than one pass (only ever
                                                  * the audio interrupt's) */
-static void voice_render(voice_t *v, int32_t *out, uint32_t n)
+/* the edges of a square or a saw and the corners of a triangle, made clean. Drawn frame by frame, an edge can only fall
+ * on a frame, and its overtones past 22 kHz come back down as tones that are not in the note (loud ones, from C6 up).
+ * So the waves are drawn the plain way into b[i..n) first, and then each edge is mended: the EDGE_T frames around it
+ * are given what a clean edge has there (tab: TAB_STEP for a jump of h, TAB_BEND for a bend of h a frame). It costs by
+ * the edge, not by the frame: a few a block for most notes.
+ * An edge is where the phase (ph at frame i - 1, inc a frame) passes at; those a few frames before the block and after
+ * it are mended for the part of them that is in it */
+#define EDGE_H (EDGE_T / 2u)
+static void edge_one(int32_t *b, int32_t i, int32_t n, const int16_t (*tab)[EDGE_T], int32_t j, uint32_t f, int32_t h)
+{                                               /* the edge between frames j and j + 1, f / 4096 of the way */
+    const int16_t *r = tab[f >> 7], *r1 = tab[(f >> 7) + 1u];
+    int32_t t, t0, t1, w = (int32_t)(f & 127u);
+    j -= (int32_t)EDGE_H - 1;                   /* (the first frame of the patch) */
+    t0 = j < i ? i - j : 0; t1 = n - j < (int32_t)EDGE_T ? n - j : (int32_t)EDGE_T;
+    for (t = t0; t < t1; t++) b[j + t] += ((r[t] + (((r1[t] - r[t]) * w) >> 7)) * h) >> 15;
+}
+static void edges(int32_t *b, uint32_t i, uint32_t n, uint32_t ph, uint32_t inc, uint32_t at, const int16_t (*tab)[EDGE_T], int32_t h)
 {
-    uint32_t i = 0, ph = v->ph, ph2 = v->ph2, inc = v->inc, inc2 = v->inc2, ea = v->ea;
+    uint32_t d = at - (ph - inc * EDGE_H), q, r, sh = inc >> 28 ? 16 : inc >> 24 ? 12 : inc >> 20 ? 8 : 4, dv = (inc >> sh) + 1u, rq, rr;
+    int32_t j = (int32_t)i - 1 - (int32_t)EDGE_H, end = (int32_t)(n + EDGE_H);
+    if (inc < 4096u) return;                    /* (never: a pitch under 0.05 Hz) */
+    q = d / inc; if ((int32_t)q >= end - j) return;
+    r = d - q * inc;                            /* (how far past frame j + q it is, in phase) */
+    rq = 0xFFFFFFFFu / inc; rr = 0xFFFFFFFFu - rq * inc + 1u;   /* (from one to the next: a whole cycle) */
+    if (rr >= inc) { rr -= inc; rq++; }
+    for (j += (int32_t)q; j < end; j += (int32_t)rq, r += rr) {
+        uint32_t f;
+        if (r >= inc) { r -= inc; j++; }
+        f = ((r >> sh) << 12) / dv;
+        if (r) edge_one(b, (int32_t)i, (int32_t)n, tab, j, f > 4095u ? 4095u : f, h);
+        else edge_one(b, (int32_t)i, (int32_t)n, tab, j - 1, 4095u, h);   /* (on a frame: that frame is already past it) */
+    }
+}
+#define INC_HIGH 0x18000000u                    /* 4.1 kHz (C8): from here up only a wave's first few overtones fit, and its
+                                                 * edges come so thick that a few sines are cheaper */
+#define JUMP(b, ph, inc, at, h) edges(b, i, n, ph, inc, at, TAB_STEP, h)
+#define TRI_BENDS(b, ph, inc) do { int32_t h_ = (int32_t)((inc) >> 15); \
+        edges(b, i, n, ph, inc, 0u, TAB_BEND, h_); edges(b, i, n, ph, inc, 0x80000000u, TAB_BEND, -h_); } while (0)
+
+/* a part of a block, frames 0..n: inc its pitch step, rem the frames left to the block's end from its first */
+static void voice_run(voice_t *v, int32_t *out, uint32_t i, uint32_t n, uint32_t rem, uint32_t inc)
+{
+    uint32_t ph = v->ph, ph2 = v->ph2, inc2 = voice_inc2(v, inc), ea = v->ea, j;
     int32_t amp = v->amp, g = v->gate, lp = v->lp, lp2 = v->lp2, atk = v->atk, rel = v->rel, k = v->env, tone = v->tone, s, x;
-    if (v->wait) {                              /* it starts inside this block, or a later one */
-        if (v->wait >= n) { v->wait -= n; return; }
-        i = v->wait; v->wait = 0;
-    }
-    if (v->bq) {                                /* the slide: the pitch off the note by what is left, for this block */
-        inc += (inc >> 8) * (uint32_t)v->bq;    /* (unsigned: a slide from below wraps to a subtraction) */
-        inc2 = voice_inc2(v, inc);
-    }
-    if (v->wob) {                               /* the wobble: the pitch up and down, 5.2 times a second, for this block;
-                                                 * the siren's once a second, from the note's start, eight times as wide
-                                                 * (at 7, SIREN's: a quarter of the pitch either way) */
-        if (v->siren) inc += (uint32_t)(((int32_t)(inc >> 15) * sine(v->lph)) >> (9u - v->wob));
-        else inc += (uint32_t)(((int32_t)(inc >> 15) * sine(lfo_ph)) >> (12u - v->wob));   /* (4, the flute's own: 7 cents) */
-        inc2 = voice_inc2(v, inc);
-    }
-    switch (v->snd) {
+    int32_t *w = au_a, *w2 = au_b;
+    switch (v->snd) {                           /* (the waves of the first few are 16384 at the most until the level) */
     case S_BEEP:                                /* a square, its edge rounded; or a narrower pulse */
         if (!v->var) {
-            for (; i < n; i++) {
-                ENV(); ph += inc;
-                s = ph & 0x80000000u ? -amp : amp;
-                lp += ((s - lp) * tone) >> 15;
-                MIX(lp);
-            }
+            for (j = i, ph2 = ph; j < n; j++) { ph2 += inc; w[j] = ph2 & 0x80000000u ? -16384 : 16384; }
+            JUMP(w, ph, inc, 0u, 32768); JUMP(w, ph, inc, 0x80000000u, -32768);
         } else {
             uint32_t pw = (uint32_t)v->var << 24;
-            x = 256 - 2 * (int32_t)v->var;      /* (what a narrow pulse is off its middle by, taken out: no thump) */
-            for (; i < n; i++) {
-                ENV(); ph += inc;
-                s = (ph < pw ? amp : -amp) + ((amp * x) >> 8);
-                lp += ((s - lp) * tone) >> 15;
-                MIX(lp);
-            }
+            x = 64 * (256 - 2 * (int32_t)v->var);       /* (what a narrow pulse is off its middle by, taken out: no thump) */
+            for (j = i, ph2 = ph; j < n; j++) { ph2 += inc; w[j] = (ph2 < pw ? 16384 : -16384) + x; }
+            JUMP(w, ph, inc, 0u, 32768); JUMP(w, ph, inc, pw, -32768);
+        }
+        ph = ph2;
+        for (; i < n; i++) {
+            ENV();
+            lp += ((w[i] - lp) * tone) >> 15;
+            s = (lp * amp) >> 14;
+            MIX(s);
         }
         break;
     case S_FLUTE:                               /* a triangle; duller through a filter, brighter with some square in it */
-        x = v->tone2;
-        if (tone >= 32767 && !x) {              /* as it comes: the triangle alone */
+    default:                                    /* S_BASS: a triangle with a little square, dull */
+        x = v->snd == S_FLUTE ? v->tone2 * 64 : 56 * 64;
+        if (inc >= INC_HIGH) {                  /* (the triangle's first and third overtones, and the square's) */
+            uint32_t p3 = inc < INC_TOP / 3u ? 1u : 0u;
+            int32_t t3 = p3 ? 1476 : 0, q1 = (x * 326) >> 8, q3 = p3 ? (x * 109) >> 8 : 0;
+            for (j = i, ph2 = ph; j < n; j++) {
+                uint32_t c1, c3, h3;
+                ph2 += inc; c1 = ph2 + 0x40000000u; h3 = ph2 * 3u; c3 = h3 + 0x40000000u;
+                w[j] = (q1 * SINE_AT(ph2) + q3 * SINE_AT(h3) - 13280 * SINE_AT(c1) - t3 * SINE_AT(c3)) >> 15;
+            }
+        } else {
+            for (j = i, ph2 = ph; j < n; j++) {
+                ph2 += inc;
+                s = (int32_t)ph2 >> 16; w[j] = (s < 0 ? -s : s) - 16384;
+            }
+            TRI_BENDS(w, ph, inc);
+        }
+        if (x && inc < INC_HIGH) {
+            for (j = i, ph2 = ph; j < n; j++) { ph2 += inc; w[j] += ph2 & 0x80000000u ? -x : x; }
+            JUMP(w, ph, inc, 0u, 2 * x); JUMP(w, ph, inc, 0x80000000u, -2 * x);
+        }
+        ph = ph2;
+        if (tone >= 32767)                      /* (no filter) */
+            for (; i < n; i++) { ENV(); s = (w[i] * amp) >> 14; MIX(s); }
+        else
             for (; i < n; i++) {
-                ENV(); ph += inc;
-                s = (int32_t)ph >> 16; s = (s < 0 ? -s : s) - 16384;
-                s = (s * amp) >> 14;
+                ENV();
+                lp += ((w[i] - lp) * tone) >> 15;
+                s = (lp * amp) >> 14;
                 MIX(s);
             }
-        } else {
-            for (; i < n; i++) {
-                ENV(); ph += inc;
-                s = (int32_t)ph >> 16; s = (s < 0 ? -s : s) - 16384;
-                s = ((s * amp) >> 14) + (ph & 0x80000000u ? -((amp * x) >> 8) : (amp * x) >> 8);
-                lp += ((s - lp) * tone) >> 15;
-                MIX(lp);
+        break;
+    case S_BUZZ:                                /* a saw through a filter that closes; or two saws a little apart, one
+                                                 * more to the left, the other more to the right */
+        {
+            int32_t last = n - i == rem, kk = v->k0 * 256, dk = ((k - v->k0) * 256) / (int32_t)rem;   /* (the filter, moved along the block) */
+            for (j = i, s = (int32_t)ph; j < n; j++) { s = (int32_t)((uint32_t)s + inc); w[j] = s >> 17; }
+            JUMP(w, ph, inc, 0x80000000u, -32768);
+            ph = (uint32_t)s;
+            if (!v->var)
+                for (; i < n; i++) {
+                    ENV(); kk += dk;
+                    lp += ((w[i] - lp) * (kk >> 8)) >> 15; lp2 += ((lp - lp2) * (kk >> 8)) >> 15;
+                    s = (lp2 * amp) >> 14;
+                    MIX(s);
+                }
+            else {
+                int32_t bp = v->bp, bp2 = v->bp2;
+                for (j = i, s = (int32_t)ph2; j < n; j++) { s = (int32_t)((uint32_t)s + inc2); w2[j] = s >> 17; }
+                JUMP(w2, ph2, inc2, 0x80000000u, -32768);
+                ph2 = (uint32_t)s;
+                for (j = i; j < n; j++) {
+                    kk += dk;
+                    lp += ((w[j] - lp) * (kk >> 8)) >> 15; lp2 += ((lp - lp2) * (kk >> 8)) >> 15;
+                    bp += ((w2[j] - bp) * (kk >> 8)) >> 15; bp2 += ((bp - bp2) * (kk >> 8)) >> 15;
+                    w[j] = (lp2 * 5 + bp2 * 3) >> 3; w2[j] = (lp2 * 3 + bp2 * 5) >> 3;
+                }
+                for (; i < n; i++) { ENV(); out[2u * i] += (w[i] * amp) >> 14; out[2u * i + 1u] += (w2[i] * amp) >> 14; }
+                v->bp = bp; v->bp2 = bp2;
             }
+            v->k0 = last ? k : kk >> 8;
         }
         break;
-    case S_BUZZ:                                /* a saw through a filter that closes; or two saws a little apart */
-        if (!v->var) {
-            for (; i < n; i++) {
-                ENV(); ph += inc;
-                s = (((int32_t)ph >> 16) * amp) >> 15;
-                lp += ((s - lp) * k) >> 15; lp2 += ((lp - lp2) * k) >> 15;
-                MIX(lp2);
+    case S_BELL:                                /* two sines, one bending the other: the first taste of FM. And the two
+                                                 * again a hair sharp, softer, more to the right: struck metal and
+                                                 * strings are never one tone, and it shimmers as they do. An organ's
+                                                 * is softer still, and added on the left, taken off on the right: it
+                                                 * turns slowly from side to side, and the note itself holds still */
+        {
+            uint32_t q, ph3 = v->ph3, ph4 = v->ph4, i3 = inc + (inc >> 9), i4 = voice_inc2(v, i3);
+            int32_t d1 = (k * (tone >> 1)) >> 14, sd = (d1 - v->k0) / (int32_t)rem, d = v->k0;
+            for (j = i; j < n; j++) {
+                ph += inc; ph2 += inc2; d += sd;
+                x = SINE_AT(ph2);
+                q = ph + (uint32_t)x * (uint32_t)d;
+                w[j] = SINE_AT(q);
             }
-        } else {
-            for (; i < n; i++) {
-                ENV(); ph += inc; ph2 += inc2;
-                s = ((((int32_t)ph >> 16) + ((int32_t)ph2 >> 16)) * amp) >> 16;
-                lp += ((s - lp) * k) >> 15; lp2 += ((lp - lp2) * k) >> 15;
-                MIX(lp2);
+            for (j = i, d = v->k0; j < n; j++) {
+                ph3 += i3; ph4 += i4; d += sd;
+                x = SINE_AT(ph4);
+                q = ph3 + (uint32_t)x * (uint32_t)d;
+                w2[j] = SINE_AT(q);
             }
-        }
-        break;
-    case S_BELL:                                /* two sines, one bending the other: the first taste of FM */
-        for (; i < n; i++) {
-            ENV(); ph += inc; ph2 += inc2;
-            x = ((sine(ph2) * k) >> 15) * tone;
-            s = (sine(ph + (uint32_t)x) * amp) >> 15;
-            MIX(s);
+            v->k0 = n - i == rem ? d1 : d; v->ph3 = ph3; v->ph4 = ph4;
+            if (v->var & FM_HELD)
+                for (; i < n; i++) {
+                    ENV(); s = w2[i] >> 3;
+                    out[2u * i] += (w[i] + s) * (amp >> 1) >> 14; out[2u * i + 1u] += (w[i] - s) * (amp >> 1) >> 14;
+                }
+            else for (; i < n; i++) {
+                ENV();
+                out[2u * i] += ((w[i] * 13 + w2[i] * 3) >> 4) * amp >> 15; out[2u * i + 1u] += ((w[i] * 11 + w2[i] * 5) >> 4) * amp >> 15;
+            }
         }
         break;
     case S_VOX:                                 /* a saw, with some breath (noise) in it, through a vowel's three
@@ -872,14 +970,26 @@ static void voice_render(voice_t *v, int32_t *out, uint32_t n)
         {
             int32_t bp = v->bp, bp2 = v->bp2, bp3 = v->bp3, lp3 = v->lp3, f2 = v->tone2, hp, br = (int32_t)(v->var & 7u);
             uint32_t nz = ph2 ? ph2 : 0x9E3779B9u;   /* (ph2: the breath's own noise, unused otherwise here) */
-            for (; i < n; i++) {
-                ENV(); ph += inc;
+            x = 16 - br;
+            for (j = i, s = (int32_t)ph; j < n; j++) {
+                s = (int32_t)((uint32_t)s + inc);
                 nz ^= nz << 13; nz ^= nz >> 17; nz ^= nz << 5;
-                s = (((((int32_t)ph >> 16) * (16 - br)) >> 4) + (((int32_t)nz >> 16) * br >> 3)) * amp >> 15;
+                w[j] = (((s >> 18) * x) >> 4) + (((int32_t)nz >> 18) * br >> 3);
+            }
+            JUMP(w, ph, inc, 0x80000000u, -1024 * x);
+            ph = (uint32_t)s;
+            for (j = i; j < n; j++) {
+                s = w[j];
                 lp += (tone * bp) >> 15; hp = s - lp - ((bp * 6554) >> 15); bp += (tone * hp) >> 15;
                 lp2 += (f2 * bp2) >> 15; hp = s - lp2 - ((bp2 * 6554) >> 15); bp2 += (f2 * hp) >> 15;
-                lp3 += (12052 * bp3) >> 15; hp = s - lp3 - ((bp3 * 9830) >> 15); bp3 += (12052 * hp) >> 15;
-                MIX((bp * 4 + bp2 * 3 + bp3) >> 4);
+                w[j] = bp * 4 + bp2 * 3;
+                w2[j] = s;
+            }
+            for (; i < n; i++) {
+                ENV();
+                lp3 += (12052 * bp3) >> 15; hp = w2[i] - lp3 - ((bp3 * 9830) >> 15); bp3 += (12052 * hp) >> 15;
+                s = ((w[i] + bp3) >> 4) * amp >> 13;
+                MIX(s);
             }
             v->bp = bp; v->bp2 = bp2; v->bp3 = bp3; v->lp3 = lp3; ph2 = nz;
         }
@@ -887,15 +997,37 @@ static void voice_render(voice_t *v, int32_t *out, uint32_t n)
     case S_SYNC:                                /* a saw, started again at every cycle of the note (its phase is the
                                                  * note's times the sweep: the multiply wraps it round), and a square at
                                                  * the note under it; then a fuzz (a soft clip: 3x/2 - x^3/2) and a
-                                                 * filter at 5 kHz to take the edge off */
-        for (; i < n; i++) {
-            ENV(); ph += inc;
-            ph2 = (ph >> 8) * (uint32_t)k;
-            x = ((int32_t)ph2 >> 16) + (ph & 0x80000000u ? -SYNC_SQ : SYNC_SQ);
-            x = (x * SYNC_DRIVE) >> 8;
+                                                 * filter at 5 kHz to take the edge off. The sweep moves on only as a
+                                                 * cycle starts, where the saw starts again anyway: no jump of its own */
+        {
+            uint32_t a, b = i, k1 = (uint32_t)v->k0, m;
+            if (inc >= INC_HIGH) k = (int32_t)(k1 = 256u);   /* (so high, the sweep is past hearing) */
+            for (a = i; a < n; a = b) {         /* (a cycle's part of the block, and then what is left of the block) */
+                uint32_t p0 = ph, i0 = i, n0 = n;
+                if (k1 != (uint32_t)k) { m = (0u - ph - 1u) / inc; b = m < n - a ? a + m : n; } else b = n;
+                for (j = a; j < b; j++) {
+                    ph += inc;
+                    w[j] = ((int32_t)((ph >> 8) * k1) >> 17) + (ph & 0x80000000u ? -SYNC_SQ : SYNC_SQ);
+                }
+                i = a; n = b;
+                if (b > a) {
+                    JUMP(w, p0, inc, 0u, 2 * SYNC_SQ - ((int32_t)(k1 << 24) >> 17));     /* (the saw from where it was to 0) */
+                    JUMP(w, p0, inc, 0x80000000u, -2 * SYNC_SQ);
+                    for (m = 1u << 23; m / k1 < 65536u; m += 1u << 24) JUMP(w, p0, inc, (m / k1) << 16 | ((m % k1) << 16) / k1, -32768);
+                }
+                i = i0; n = n0;
+                if (b < n) k1 = (uint32_t)k;    /* (the next frame is the new cycle's first) */
+            }
+            v->k0 = (int32_t)k1;
+        }
+        for (j = i; j < n; j++) {
+            x = (w[j] * SYNC_DRIVE) >> 8;
             x = x > 32767 ? 32767 : x < -32767 ? -32767 : x;
-            x = (x * ((98304 - ((x * x) >> 15)) >> 1)) >> 15;
-            lp += ((x - lp) * SYNC_LP) >> 15; lp2 += ((lp - lp2) * SYNC_LP) >> 15;
+            w[j] = (x * ((98304 - ((x * x) >> 15)) >> 1)) >> 15;
+        }
+        for (; i < n; i++) {
+            ENV();
+            lp += ((w[i] - lp) * SYNC_LP) >> 15; lp2 += ((lp - lp2) * SYNC_LP) >> 15;
             s = (lp2 * amp) >> 15;
             MIX(s);
         }
@@ -904,9 +1036,12 @@ static void voice_render(voice_t *v, int32_t *out, uint32_t n)
                                                  * (m, moved along the block to where voice_block put it), the breath
                                                  * while it is the first, then a filter */
         {
-            const int16_t *ta = TABW[v->var].t[0][v->tb], *tb = TABW[v->var].t[1][v->tb];
-            int32_t m = v->lp3, dm = n > i ? (k - m) / (int32_t)(n - i) : 0, nl = v->tone2, a, b;
-            uint32_t nz = ph2 ? ph2 : 0x9E3779B9u, j, f;
+            const int16_t *ta, *tb;
+            int32_t m = v->lp3, dm = (k - m) / (int32_t)rem, nl = v->tone2, a, b, last = n - i == rem;
+            uint32_t nz = ph2 ? ph2 : 0x9E3779B9u, o = v->tb, f;
+            while (o < TAB_NB - 1u && inc - (inc >> 5) > INC_C9[11] >> (9u - TAB_O0 - o)) o++;   /* (slid up past its
+                                                 * octave: a higher one's tables, with only the overtones that fit) */
+            ta = TABW[v->var].t[0][o]; tb = TABW[v->var].t[1][o];
             if (TABW[v->var].ens) {             /* a choir: the second timbre three times, one at the note, one 7
                                                  * cents sharp (left), one 7 cents flat (right), and air (n1 - n2:
                                                  * noise between two filters, 2.5 and 9 kHz). In passes, as S_FM's: the
@@ -955,7 +1090,7 @@ static void voice_render(voice_t *v, int32_t *out, uint32_t n)
                 lp += ((s - lp) * tone) >> 15;
                 MIX(lp);
             }
-            v->lp3 = k; ph2 = nz;
+            v->lp3 = last ? k : m; ph2 = nz;   /* (the block's end: there exactly) */
         }
         break;
     case S_FM:                                  /* two pairs of sines, one bending the other in each; what moves, moved
@@ -966,14 +1101,15 @@ static void voice_render(voice_t *v, int32_t *out, uint32_t n)
             int32_t *pa = au_a, *pb = au_b;
             const fmp_t *f = &FMP[v->var];
             uint32_t ph3 = v->ph3, ph4 = v->ph4, i1 = (inc >> 1) * f->m1, h2 = (f->det ? inc + (inc >> f->det) : inc) >> 1;
-            uint32_t i3 = h2 * f->c2, i4 = h2 * f->m2, j, q;
-            int32_t left = n > i ? (int32_t)(n - i) : 1, d = v->mp[0], sd = (v->mv[0] - d) / left, l2, s2;
+            uint32_t i3 = h2 * f->c2, i4 = h2 * f->m2, q;
+            int32_t left = (int32_t)rem, d = v->mp[0], sd = (v->mv[0] - d) / left, l2, s2;
             for (j = i; j < n; j++) {
                 ph += inc; ph2 += i1; d += sd;
                 x = SINE_AT(ph2);
                 q = ph + (uint32_t)x * (uint32_t)d;     /* (unsigned: a phase goes round) */
                 pa[j] = SINE_AT(q);
             }
+            v->mp[0] = d;
             d = v->mp[1]; sd = (v->mv[1] - d) / left; l2 = v->mp[2]; s2 = (v->mv[2] - l2) / left;
             if (v->fb) {
                 int32_t m = v->fm, m0 = v->fm0, fb = v->fb;
@@ -993,7 +1129,8 @@ static void voice_render(voice_t *v, int32_t *out, uint32_t n)
                     pb[j] = (SINE_AT(q) * l2) >> 15;
                 }
             v->ph3 = ph3; v->ph4 = ph4;
-            for (q = 0; q < 3u; q++) v->mp[q] = v->mv[q];
+            v->mp[1] = d; v->mp[2] = l2;
+            if (n - i == rem) for (q = 0; q < 3u; q++) v->mp[q] = v->mv[q];   /* (the block's end) */
             if (f->wide)                        /* (the first in the middle, so the bass is; a quarter of the second left) */
                 for (; i < n; i++) {
                     ENV();
@@ -1003,21 +1140,40 @@ static void voice_render(voice_t *v, int32_t *out, uint32_t n)
                 for (; i < n; i++) { ENV(); s = ((pa[i] + pb[i]) >> 1) * amp >> 15; MIX(s); }
         }
         break;
-    default:                                    /* S_BASS: a triangle with a little square, dull */
-        for (; i < n; i++) {
-            ENV(); ph += inc;
-            x = (int32_t)ph >> 16; x = (x < 0 ? -x : x) - 16384;
-            s = ((x * amp) >> 14) + (ph & 0x80000000u ? -((amp * 56) >> 8) : (amp * 56) >> 8);
-            lp += ((s - lp) * tone) >> 15;
-            MIX(lp);
-        }
     }
     v->ph = ph; v->ph2 = ph2; v->amp = amp; v->lp = lp; v->lp2 = lp2; v->ea = ea;
-    if (!amp && !g) v->on = 0;
+}
+static void voice_render(voice_t *v, int32_t *out, uint32_t n)
+{
+    uint32_t i = 0, inc = v->inc, c, m;
+    int32_t d;
+    if (v->wait) {                              /* it starts inside this block, or a later one */
+        if (v->wait >= n) { v->wait -= n; return; }
+        i = v->wait; v->wait = 0;
+    }
+    if (v->bq > 0) {                            /* the slide: the pitch off the note by what is left; from above, no
+                                                 * higher than there is anything to hear */
+        uint64_t q = (uint64_t)inc + (uint64_t)(inc >> 8) * (uint32_t)v->bq;
+        inc = q > INC_TOP ? INC_TOP : (uint32_t)q;
+    } else if (v->bq) inc -= (inc >> 8) * (uint32_t)-v->bq;
+    if (v->wob) {                               /* the wobble: the pitch up and down, 5.2 times a second;
+                                                 * the siren's once a second, from the note's start, eight times as wide
+                                                 * (at 7, SIREN's: a quarter of the pitch either way) */
+        if (v->siren) inc += (uint32_t)(((int32_t)(inc >> 15) * sine(v->lph)) >> (9u - v->wob));
+        else inc += (uint32_t)(((int32_t)(inc >> 15) * sine(lfo_ph)) >> (12u - v->wob));   /* (4, the flute's own: 7 cents) */
+    }
+    if (!v->inc0 || v->inc0 == inc) voice_run(v, out, i, n, n - i, inc);
+    else {                                      /* the pitch on its way: in steps too small to hear, not one a block */
+        m = v->bq || v->siren ? 32u : 64u;
+        d = (int32_t)(inc - v->inc0) / (int32_t)(n / m);
+        for (c = 0; c < n; c += m) voice_run(v, out + 2u * c, 0, m, n - c, c + m < n ? v->inc0 += (uint32_t)d : inc);
+    }
+    v->inc0 = inc;
+    if (!v->amp && !v->gate) v->on = 0;
 }
 
 /* the drums: one voice each, made of a swept sine or of filtered noise. Levels and pitches move every 16 frames */
-typedef struct { uint32_t ph, inc, inc_end, tph, tinc, t, wait; int32_t a, a2, pk, lp, lp2; uint8_t on; } drum_t;
+typedef struct { uint32_t ph, inc, inc_end, tph, tinc, t, wait; int32_t am, a, a2, pk, lp, lp2; uint8_t on; } drum_t;
 static drum_t drum[NDRUM];
 static uint32_t nz_seed = 0x2545F491u;
 static const int16_t DPEAK[NDRUM] = {14000, 9000, 8000, 7500, 4500, 4000, 10000, 8000, 3600, 3400};
@@ -1028,7 +1184,7 @@ static void drum_trig(uint32_t d, uint32_t wait, uint32_t live)
     int32_t pk = trk_gain(0, DPEAK[d % NDRUM], live);
     if (pk <= 0) return;
     q->t = 0; q->wait = wait; q->ph = q->tph = 0; q->lp = q->lp2 = 0;
-    q->pk = pk << 8; q->a = pk << 8; q->a2 = 0;
+    q->pk = pk << 8; q->a = q->am = pk << 8; q->a2 = 0;
     switch (d % NDRUM) {
     case 0: q->inc = HZ(165); q->inc_end = HZ(46); break;
     case 1: q->inc = HZ(230); q->inc_end = HZ(115); break;
@@ -1066,8 +1222,8 @@ static void drum_render(uint32_t d, int32_t *out, uint32_t n)
             if (q->a < 256 && q->a2 < 256 && (d != 3u || q->t > 1057u)) { q->on = 0; return; }
         }
         if (tom) {
-            q->ph += q->inc;
-            s = (sine(q->ph) * (q->a >> 8)) >> 15;
+            q->ph += q->inc; q->am += (q->a - q->am) >> 4;   /* (the level after a, smoothly: not in steps) */
+            s = (SINE_AT(q->ph) * (q->am >> 8)) >> 15;
         } else {
             nz_seed ^= nz_seed << 13; nz_seed ^= nz_seed >> 17; nz_seed ^= nz_seed << 5;
             nz = (int32_t)nz_seed >> 16;
@@ -1083,10 +1239,12 @@ static void drum_render(uint32_t d, int32_t *out, uint32_t n)
                 q->lp += ((nz - q->lp) * 14000) >> 15;
                 s = ((nz - q->lp) * (q->a >> 8)) >> 15;
             } else if (d == 9u) {               /* the ride: the very top of the noise, and a ping (two squares a
-                                                 * little apart, as a cymbal's bell) */
+                                                 * little apart, as a cymbal's bell; of each only the first two
+                                                 * overtones, sines: the rest would not fit under 20 kHz) */
                 q->lp += ((nz - q->lp) * 22000) >> 15;
                 q->tph += q->tinc; q->ph += q->tinc + (q->tinc >> 3);
-                x = ((q->tph & 0x80000000u) ? -8192 : 8192) + ((q->ph & 0x80000000u) ? -8192 : 8192);
+                x = SINE_AT(q->tph) + SINE_AT(q->ph); x += (SINE_AT(q->tph * 3u) + SINE_AT(q->ph * 3u)) / 3;
+                x = (x * 10430) >> 15;
                 s = (((nz - q->lp) * (q->a >> 8)) >> 15) + ((x * (q->a2 >> 8)) >> 15);
             } else {                            /* the hats: only the top of the noise */
                 q->lp += ((nz - q->lp) * (d == 4u ? 20680 : 19800)) >> 15;
@@ -1114,7 +1272,7 @@ static void click_render(int32_t *out, uint32_t n)
     }
     for (; i < n; i++) {
         click.ph += click.inc;
-        s = (sine(click.ph) * (click.a >> 8)) >> 15;
+        s = (SINE_AT(click.ph) * (click.a >> 8)) >> 15;
         click.a -= click.a >> 8;                /* gone in some 50 ms */
         MIX(s);
     }

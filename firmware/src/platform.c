@@ -44,6 +44,18 @@ enum { ENC_SELECT = 0, ENC_ALGORITHM = 1, ENC_KNOB1 = 2, ENC_KNOB2 = 3, ENC_KNOB
 #define KEY_LED(k) (14u + (k))
 #endif
 
+#include <stdint.h>
+/* the output's ceiling (v: Q15 and 7 bits more). Up to three quarters of full scale a sound is as it is; what goes over
+ * is bent towards full scale and never gets there. Cut off flat, a loud chord on a loud beat would crackle */
+static inline int32_t out_top(int32_t v)
+{
+    uint32_t a = (uint32_t)(v < 0 ? -v : v), d;
+    if (a <= 24576u << 7) return v;
+    d = (a - (24576u << 7)) >> 7;               /* (under 18 bits: the product fits 32) */
+    a = (24576u << 7) + ((8191u * d / (d + 8191u)) << 7);
+    return v < 0 ? -(int32_t)a : (int32_t)a;
+}
+
 #ifdef DINGHY_HOST
 #include "../../tests/host.c"                  /* on a computer: a fake FM-1 (tests/host.c) */
 #else
@@ -377,13 +389,10 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (hal/fm1_isr.S) 
         UAC_ONLY(uac_render_start());
         app_audio(o, HALF_FRAMES);
         for (i = 0; i < HALF_WORDS; i++) {
-            int32_t v = (o[i] * master_q12) >> 12;
-            o[i] = v > 32767 ? 32767 : v < -32767 ? -32767 : v;
+            o[i] = out_top((o[i] * master_q12) >> 5);   /* (Q15 and 7 bits more: a MASTER turned low loses nothing) */
         }
         for (b = 0; b < HALF_FRAMES; b += 32u)
             UAC_ONLY(uac_tap(o + 2u * b, 32u));   /* the computer records what the speaker plays */
-        for (i = 0; i < HALF_WORDS; i++)
-            o[i] <<= 7;
         fm1_audio_ack_half();
     }
     in_audio = 0;

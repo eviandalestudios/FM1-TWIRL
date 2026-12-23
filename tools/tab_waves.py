@@ -123,16 +123,64 @@ def build():
     return {k: [round(v * scale) for v in c] for k, c in raw.items()}
 
 
+ET, EP, EC = 12, 32, 0.445      # a corner's patch: frames, places between two frames, the cutoff (of 44.1 kHz)
+
+
+def edges():
+    """What a jump drawn frame by frame lacks of one with no overtones over 20 kHz, and the same for a bend (the edges of
+    twirl.c's squares and saws, the corners of its triangles: edge_add). At each of EP + 1 places of the edge between
+    two frames, for the ET frames around it: (a jump of 1, a bend of 1 a frame), Q15. The jump is the running sum of a
+    sinc under a Kaiser window, the bend the running sum of that"""
+    sub, beta = 256, 5.0        # (steps a frame it is summed in)
+    half = ET // 2
+
+    def bes(x):
+        t = r = 1.0
+        for k in range(1, 30):
+            t *= (x / (2 * k)) ** 2
+            r += t
+        return r
+
+    n = ET * sub
+    h = []
+    for i in range(n):          # (each step's middle)
+        d = (i + 0.5) / sub - half
+        a = 2 * EC * d * math.pi
+        h.append((math.sin(a) / a) * bes(beta * math.sqrt(1 - (d / half) ** 2)))
+    tot = sum(h)
+    up, bend, a, b = [0.0], [0.0], 0.0, 0.0
+    for i, v in enumerate(h):
+        a0 = a
+        a += v / tot
+        d0, d1 = i / sub - half, (i + 1) / sub - half
+        b += ((a0 + a) / 2 - (1.0 if d0 >= 0 else 0.0)) / sub
+        up.append(a)
+        bend.append(b)
+    step, ramp = [], []
+    for e in range(EP + 1):
+        for t in range(ET):     # frame t is t - (half - 1) - e/EP frames after the edge
+            k = (t + 1) * sub - e * sub // EP
+            after = t >= half
+            step.append(round(32767 * (up[k] - (1.0 if after else 0.0))))
+            ramp.append(round(32767 * bend[k]))
+    return step, ramp
+
+
 def c_text(t):
     out = ["/* SPDX-License-Identifier: GPL-3.0-only */",
            "/* The table waves' cycles (S_TAB in twirl.c), written by tools/tab_waves.py: do not edit; change the levels",
            " * there. [timbre: 0 how a note starts, 1 how it goes on][octave of the note, from %d][point] */" % O0,
-           "#define TAB_N %du" % N, "#define TAB_NB %du" % NB, "#define TAB_O0 %du" % O0]
+           "#define TAB_N %du" % N, "#define TAB_NB %du" % NB, "#define TAB_O0 %du" % O0,
+           "#define EDGE_T %du" % ET, "#define EDGE_P %du" % EP]
     c = [round(32767 * math.sin(2 * math.pi * i / N)) for i in range(N + 1)]
     c = [(b - a) * 65536 + (a & 0xFFFF) for a, b in zip(c, c[1:])]
     out += ["/* a plain sine, for the four-sine voice (S_FM): each point in the low half, how far on to the next in the high */",
             "static const int32_t TAB_SINE[TAB_N] = {"]
     out += ["    " + ", ".join("%d" % v for v in c[i:i + 8]) + "," for i in range(0, N, 8)] + ["};"]
+    for name, what, v in zip(("STEP", "BEND"), ("a jump", "a bend"), edges()):
+        out += ["/* what %s lacks of a clean one, at the %d frames around it: [where between two frames][frame] (edge_add) */" % (what, ET),
+                "static const int16_t TAB_%s[EDGE_P + 1u][EDGE_T] = {" % name]
+        out += ["    {" + ", ".join("%d" % x for x in v[i:i + ET]) + "}," for i in range(0, len(v), ET)] + ["};"]
     for name in WAVES:
         out.append("static const int16_t TAB_%s[2][TAB_NB][TAB_N + 1] = {" % name)
         for st in "AB":
