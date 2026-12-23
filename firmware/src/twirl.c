@@ -781,6 +781,8 @@ static void voice_block(voice_t *v)             /* once a block: what moves slow
 #define SYNC_SQ 16384
 #define SYNC_DRIVE 384
 #define SYNC_LP 12000
+static int32_t au_a[HALF_FRAMES], au_b[HALF_FRAMES];   /* a voice on its way, where it takes more than one pass (only ever
+                                                 * the audio interrupt's) */
 static void voice_render(voice_t *v, int32_t *out, uint32_t n)
 {
     uint32_t i = 0, ph = v->ph, ph2 = v->ph2, inc = v->inc, inc2 = v->inc2, ea = v->ea;
@@ -907,23 +909,36 @@ static void voice_render(voice_t *v, int32_t *out, uint32_t n)
             uint32_t nz = ph2 ? ph2 : 0x9E3779B9u, j, f;
             if (TABW[v->var].ens) {             /* a choir: the second timbre three times, one at the note, one 7
                                                  * cents sharp (left), one 7 cents flat (right), and air (n1 - n2:
-                                                 * noise between two filters, 2.5 and 9 kHz) */
-                uint32_t q = (uint32_t)v->bp3, iq = inc + (inc >> 8), q2 = v->ph3, iq2 = inc - (inc >> 8);
-                int32_t n1 = v->bp, n2 = v->bp2, air = TABW[v->var].air, b1, b2, sr, on = m >= 32700 && k >= 32700;
-                for (; i < n; i++) {           /* (on: all the second timbre, this block: the first not read) */
-                    ENV(); ph += inc; q += iq; q2 += iq2; m += dm;
-                    j = ph >> 24; f = (ph >> 10) & 0x3FFFu;
-                    b = tb[j] + (((tb[j + 1] - tb[j]) * (int32_t)f) >> 14);
-                    if (on) a = 0;
-                    else a = ta[j] + (((ta[j + 1] - ta[j]) * (int32_t)f) >> 14);
-                    b1 = (b + tb[(q + 0x800000u) >> 24]) >> 1; b2 = (b + tb[(q2 + 0x800000u) >> 24]) >> 1;   /* (the two
-                                                 * apart: the nearest point, half under the air) */
-                    if (!on) { b1 = a + (((b1 - a) * (m >> 1)) >> 14); b2 = a + (((b2 - a) * (m >> 1)) >> 14); }
+                                                 * noise between two filters, 2.5 and 9 kHz). In passes, as S_FM's: the
+                                                 * three, then the first timbre while there is any of it, the air, the
+                                                 * level */
+                uint32_t q = (uint32_t)v->bp3, iq = inc + (inc >> 8), q2 = v->ph3, iq2 = inc - (inc >> 8), c;
+                int32_t n1 = v->bp, n2 = v->bp2, air = TABW[v->var].air, m1;
+                for (c = i, f = ph; c < n; c++) {
+                    f += inc; q += iq; q2 += iq2;
+                    j = f >> 24;
+                    b = tb[j] + (((tb[j + 1] - tb[j]) * (int32_t)(f >> 10 & 0x3FFFu)) >> 14);
+                    au_a[c] = (b + tb[(q + 0x800000u) >> 24]) >> 1; au_b[c] = (b + tb[(q2 + 0x800000u) >> 24]) >> 1;   /* (the
+                                                 * two apart: the nearest point, half under the air) */
+                }
+                if (m < 32700 || k < 32700)     /* (else all the second timbre, this block: the first not read) */
+                    for (c = i, f = ph, m1 = m; c < n; c++) {
+                        f += inc; m1 += dm;
+                        j = f >> 24;
+                        a = ta[j] + (((ta[j + 1] - ta[j]) * (int32_t)(f >> 10 & 0x3FFFu)) >> 14);
+                        au_a[c] = a + (((au_a[c] - a) * (m1 >> 1)) >> 14); au_b[c] = a + (((au_b[c] - a) * (m1 >> 1)) >> 14);
+                    }
+                ph += inc * (n - i);
+                for (c = i; c < n; c++) {
+                    m += dm;
                     nz ^= nz << 13; nz ^= nz >> 17; nz ^= nz << 5;
                     n1 += ((((int32_t)nz >> 17) - n1) * 24000) >> 15; n2 += ((n1 - n2) * 10000) >> 15;
                     x = ((n1 - n2) * (air + (((32767 - m) * nl) >> 15))) >> 14;
-                    s = ((b1 + x) * amp) >> 15; sr = ((b2 + x) * amp) >> 15;
-                    lp += ((s - lp) * tone) >> 15; lp2 += ((sr - lp2) * tone) >> 15;
+                    au_a[c] += x; au_b[c] += x;
+                }
+                for (; i < n; i++) {
+                    ENV();
+                    lp += (((au_a[i] * amp >> 15) - lp) * tone) >> 15; lp2 += (((au_b[i] * amp >> 15) - lp2) * tone) >> 15;
                     out[2u * i] += lp; out[2u * i + 1u] += lp2;
                 }
                 v->bp = n1; v->bp2 = n2; v->bp3 = (int32_t)q; v->ph3 = q2;
@@ -948,7 +963,7 @@ static void voice_render(voice_t *v, int32_t *out, uint32_t n)
                                                  * the level: a loop with everything in it has more to keep than the
                                                  * chip has registers for */
         {
-            static int32_t pa[HALF_FRAMES], pb[HALF_FRAMES];    /* (only ever the audio interrupt's) */
+            int32_t *pa = au_a, *pb = au_b;
             const fmp_t *f = &FMP[v->var];
             uint32_t ph3 = v->ph3, ph4 = v->ph4, i1 = (inc >> 1) * f->m1, h2 = (f->det ? inc + (inc >> f->det) : inc) >> 1;
             uint32_t i3 = h2 * f->c2, i4 = h2 * f->m2, j, q;
