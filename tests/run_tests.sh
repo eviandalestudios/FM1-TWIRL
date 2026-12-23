@@ -55,6 +55,8 @@ run "Twirl's screen, timed as the panel is: the demo song at 200 BPM (tests/scri
 run "Twirl's screen keeps up: only what moved is sent, well inside a step (screen_diff.h)" python3 tests/screen_test.py
 run "Twirl's sounds, played: a note at each end of each knob, then every sound (tests/scripts/sound.txt)" sh tests/run_host.sh tests/scripts/sound.txt
 run "Twirl's sounds, measured: the knobs do what they are called, every sound sounds, no two are alike" python3 tests/sound_test.py
+run "Twirl's four-sine sounds, played: a key hit softly and hard, each a high note (tests/scripts/fm.txt)" sh tests/run_host.sh tests/scripts/fm.txt
+run "Twirl's four-sine sounds, measured: hit harder is brighter, nothing folds back (fm_test.py)" python3 tests/fm_test.py
 run "MIDI clock sync: locked to a master for 5 minutes, no drift (kit_clock.h)" python3 tests/clock_sync_test.py
 $CC -Ifirmware/hal -Ifirmware/src -o "$OUT/backup_test" tests/backup_test.c
 run "backup over SysEx: HELLO, READ, ERASE, WRITE, DONE, the region guard (kit_backup.h)" "$OUT/backup_test"

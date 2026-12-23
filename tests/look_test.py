@@ -72,7 +72,8 @@ SHOTS = {            # tests/scripts/<name>.txt: the time of a shot -> the scree
     # soft notes: a SOFT kick and a plain one on the drums; a SOFT C4 on LEAD
     "soft": {3800: "soft-drums", 6800: "soft-lead"},
     # a picture for each sound: UFO, BOT, SEAL on LEAD's sound screen; SEAL's wave changed: NEW, the engine's picture
-    "sndpics": {1700: "sndpic-ufo", 1900: "sndpic-bot", 2100: "sndpic-seal", 2300: "sndpic-new"},
+    "sndpics": {1700: "sndpic-ufo", 1900: "sndpic-bot", 2100: "sndpic-seal", 2300: "sndpic-new",
+                2500: "sndpic-piano", 2700: "sndpic-brass", 2900: "sndpic-slap", 3100: "sndpic-cloud", 3300: "sndpic-magic"},
     # level 0, a mute: BASS MUTED; the tracks, BASS grey; a key on it: BASS IS MUTED
     "mute": {1900: "mute-toast", 3200: "mute", 3600: "mute-key"},
     # a picture for each song: a heart on song 1; a new song 3 with a cat; KNOB 1 on 1 while 3 is open

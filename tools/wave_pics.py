@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""The little pictures of the seventeen waves on the sound's screen: two cycles each, 64 dots wide and 14 tall, worked
+"""The little pictures of the waves on the sound's screen: two cycles each, 64 dots wide and 14 tall, worked
 out here once and written into the firmware (twirl.c) and the prototype (index.html) as the same table, so both draw
 the same dots. Each picture is 64 letters, a column each, 0 to d: how high the wave is in that column.
 
@@ -15,7 +15,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 W, H, CYC = 64, 14, 2
 sys.path.insert(0, str(ROOT / "tools"))
-NAMES = ["SQUARE", "PULSE", "THIN", "SOFT", "SAW", "SAWS", "BELL", "GLASS", "WOOD", "PLUCK", "ORGAN", "BASS", "VOX", "SYNC", "MUTE", "REED", "AAH", "CLAV"]
+NAMES = ["SQUARE", "PULSE", "THIN", "SOFT", "SAW", "SAWS", "BELL", "GLASS", "WOOD", "PLUCK", "ORGAN", "BASS", "VOX", "SYNC", "MUTE", "REED", "AAH", "CLAV",
+         "TINES", "BRASS", "SLAP", "CLOUD", "CHIME"]
 
 
 def table(name):                # a table wave (tools/tab_waves.py): how it goes on, C4..B4, read between its points
@@ -31,6 +32,10 @@ def pulse(p, duty): return 1.0 if p % 1.0 < duty else -1.0
 def tri(p): p %= 1.0; return 4 * p - 1 if p < 0.5 else 3 - 4 * p
 def saw(p): return 2 * (p % 1.0) - 1
 def fm(p, ratio, depth=0.9): return math.sin(2 * math.pi * p + depth * math.sin(2 * math.pi * p * ratio))
+
+def pairs(p, m1, d1, c2, m2, d2, l2):   # the four-sine voice: two pairs (twirl.c's FMP, how it goes on), pitches in halves
+    a = math.sin(2 * math.pi * p + d1 * math.sin(math.pi * p * m1))
+    return (a + l2 * math.sin(math.pi * p * c2 + d2 * math.sin(math.pi * p * m2))) / (1 + l2)
 
 
 WAVES = {
@@ -51,6 +56,11 @@ WAVES = {
     "REED": table("REED"),
     "AAH": table("AAH"),
     "CLAV": table("CLAV"),
+    "TINES": lambda p: pairs(p, 2, 1.0, 2, 28, 0.5, 0.6),
+    "BRASS": lambda p: pairs(p, 2, 1.2, 2, 2, 1.8, 0.5),
+    "SLAP": lambda p: pairs(p, 2, 2.4, 2, 6, 1.5, 0.6),
+    "CLOUD": lambda p: pairs(p, 2, 1.3, 4, 4, 0.7, 0.5),
+    "CHIME": lambda p: pairs(p, 7, 1.0, 8, 20, 0.6, 0.4),
     "VOX": lambda p: 0.55 * math.sin(2 * math.pi * p) + 0.45 * math.sin(2 * math.pi * 3 * p) * math.exp(-2 * (p % 1.0)),   # a voice: the pitch, and a ring near AH's first resonance each cycle
 }
 

@@ -1,0 +1,28 @@
+# The four-sine sounds, for tests/fm_test.py to measure in build/host/twirl.wav: LEAD's sound open (ENV), PRESETS on
+# to PIANO, then A4 over MIDI hit softly, as the FM-1's own keys do, and hard (500, 2000, 3500); then each of the
+# five in turn, PIANO first, a high note (A7) held a second (5500 + 2000 n).
+# (buttons: 4 ENV, 7 GLO; encoders: 6 PRESETS; midi: 0x90 note on, 0x80 note off)
+100 btn 7
+200 btn 4
+300 enc 6 25
+500 midi 0x90 69 40
+900 midi 0x80 69 0
+2000 midi 0x90 69 100
+2400 midi 0x80 69 0
+3500 midi 0x90 69 127
+3900 midi 0x80 69 0
+5500 midi 0x90 105 100
+6500 midi 0x80 105 0
+7400 enc 6 1
+7500 midi 0x90 105 100
+8500 midi 0x80 105 0
+9400 enc 6 1
+9500 midi 0x90 105 100
+10500 midi 0x80 105 0
+11400 enc 6 1
+11500 midi 0x90 105 100
+12500 midi 0x80 105 0
+13400 enc 6 1
+13500 midi 0x90 105 100
+14500 midi 0x80 105 0
+16000 end

@@ -21,7 +21,7 @@ in one of them.
   pattern slots.
 - Eight songs, one a slot of the FM-1's storage; one of them is open. Which one, and the lessons done, are kept
   apart from the songs (in the settings).
-- Twenty-three pitched sounds on seventeen waves, and for each track four numbers from 0 to 8 that shape its sound (below).
+- Thirty pitched sounds on twenty-three waves, and for each track four numbers from 0 to 8 that shape its sound (below).
   Up to eight sounds of one's own (MY 1 to 8), kept apart from the songs.
 
 ## Screens (240 x 240)
@@ -131,6 +131,7 @@ floating point:
 | VOX | a saw through two resonances (two state-variable filters), as a mouth shapes a vowel | picks the vowel: OO, OH, AW, UH, AH (the middle), A, EH, AY, EE |
 | SYNC | a saw synced to the note (restarted every cycle) while its own pitch sweeps up and settles, a square under it, a soft-clip fuzz, two filters at 3 kHz | how far the sweep goes: its top and where it settles |
 | TAB | two stored cycles (how a note starts, how it goes on) drawn from measured overtone levels, one for each octave, read between their points and faded one into the other; a breath while it starts; a filter | opens the filter (open from 7) |
+| FM | four sine waves in two pairs, the second of each bending the first (FM); how far they are bent moves as the note goes on | how far both pairs are bent |
 
 A **wave** is an engine with a turn to it and a level: twelve of them, the table `WAVE` in `twirl.c` (and the same
 in the prototype). SELECT picks one on the sound's screen, in this order:
@@ -155,6 +156,11 @@ in the prototype). SELECT picks one on the sound's screen, in this order:
 | REED | TAB | a saxophone: a breath, then its reed |
 | AAH | TAB | a ghostly sung AH: three of it, at the note and 7 cents either side (spread left and right), and air from 2.5 to 9 kHz |
 | CLAV | TAB | a clavinet: struck with a click, bright and hollow, its top gone in a tenth of a second, the note itself dying away while held |
+| TINES | FM | an electric piano: a body, and a tine 14 times up that is gone at once |
+| BRASS | FM | horns: dull as they start, then bright |
+| SLAP | FM | a slapped bass |
+| CLOUD | FM | a slow pad, an octave shimmering over it to the right |
+| CHIME | FM | a bell and a smaller one over it, ringing on |
 
 A **sound** is a wave, a slide (none, or one of four, the table `SLIDE`) and where its four shapes start from: one
 line of the table `SOUND`. A new sound costs a few bytes and no time. A track's own sound is kept in the song as its
@@ -182,6 +188,11 @@ wave, its slide and its shape, so changing any of them changes only that track; 
 | JUMP | BEEP | the square from an octave down, up at once: a jump in a game | 0 1 5 0 |
 | BOMB | FLUTE | from two octaves up, falling slowly: a whistle coming down | 0 3 4 0 |
 | SLIDE | FLUTE | from an octave down, rising slowly: a slide whistle | 2 3 4 3 |
+| PIANO | FM (TINES) | an electric piano | 0 3 4 0 |
+| BRASS | FM (BRASS) | a horn section | 3 3 4 0 |
+| SLAP | FM (SLAP) | a slapped bass, struck and let go at once | 0 1 4 0 |
+| CLOUD | FM (CLOUD) | a pad that drifts in, for chords under a tune | 6 6 4 1 |
+| MAGIC | FM (CHIME) | chimes that go on ringing | 0 7 4 0 |
 
 (Each sound's wave is the one whose description it shares above: GAME is PULSE, HONK THIN, STAR GLASS, and so on;
 MOON is SOFT, which plays it a little quieter than before there were waves.) The first five are the engines as they
@@ -710,6 +721,26 @@ it comes up. Built like MUTE, REED and AAH, from measured overtone levels and no
   FM-1, under the 2.9 ms line. `tests/scripts/perf-clav.txt`; the release workflow counts it with the others.
 - `tests/scripts/clav.txt`: a funky A minor line of our own at 100 bpm (as it comes, BRIGHT down 2), held notes, then
   the demo song with CLAV on its LEAD. `sound.txt` plays CLAV with the others; `siren.txt` goes back two to SIREN.
+
+## Fuller FM voices
+
+BELL, STAR, XYLO, HARP and PIPES are two sines, one bending the other. The FM-1 is an FM synth with more of them a
+voice, so Eric asked (2026-12-23) for the fuller voices the roadmap had waiting: a few named sounds, not an editor.
+The sounds there were are as they were.
+
+- **FM (S_FM), a new engine:** four sines, two pairs side by side. A patch is a line of `FMP` in `twirl.c`: the
+  pitches in halves of the note's, a feedback for the last sine (towards a saw), the second pair a little sharp, and
+  three moves (from, to, how fast): how far each pair is bent, and how loud the second pair is.
+- **Five sounds, after CLAV (25 to 29):** PIANO, BRASS, SLAP, CLOUD, MAGIC, on the waves TINES, BRASS, SLAP, CLOUD and
+  CHIME. MY 1..8 stay at 40..47 and songs stay version 7. An older Twirl does not open a song that uses them.
+- **Harder is brighter:** a LOUD note, or a MIDI key hit hard, bends the pairs further; a SOFT one less.
+- **High notes stay clean:** a pair is bent no further than keeps its overtones under 20 kHz.
+- **Cost:** ten voices count about 1040 (PIANO) and 1080 (CLOUD) instructions a sample under valgrind; PIPES 640. But
+  the sines are read from a table (`TAB_SINE`), and on the FM-1 the table waves cost far less than their count: SAX,
+  632, took 0.37 ms where PIPES took 1.09. **Not yet timed on the FM-1**: the voice test, PIANO, 16 voices, PLAY for
+  the drums, WORST under 50.
+- Nobody has heard them yet: the patches were made from how such sounds are built and measured on a computer.
+  `tests/scripts/foursine.txt` plays each, then the demo song with four of them; `tests/fm_test.py` measures them.
 
 ## A bigger kit
 
