@@ -777,7 +777,7 @@ static void voice_block(voice_t *v)             /* once a block: what moves slow
 #define ENV() do { if (amp < g) { ea += (uint32_t)atk; amp += (int32_t)(ea >> 16); ea &= 0xFFFFu; if (amp > g) amp = g; } \
                    else if (amp > g) { ea += (uint32_t)rel; amp -= (int32_t)(ea >> 16); ea &= 0xFFFFu; if (amp < g) amp = g; } } while (0)
 #define MIX(s) do { out[2u * i] += (s); out[2u * i + 1u] += (s); } while (0)
-#define SINE_AT(p) (TAB_SINE[(p) >> 24] + (((TAB_SINE[((p) >> 24) + 1u] - TAB_SINE[(p) >> 24]) * (int32_t)((p) >> 10 & 0x3FFFu)) >> 14))
+#define SINE_AT(p) ((int32_t)(int16_t)TAB_SINE[(p) >> 24] + (((TAB_SINE[(p) >> 24] >> 16) * (int32_t)((p) >> 10 & 0x3FFFu)) >> 14))
 #define SYNC_SQ 16384
 #define SYNC_DRIVE 384
 #define SYNC_LP 12000
@@ -944,28 +944,48 @@ static void voice_render(voice_t *v, int32_t *out, uint32_t n)
         }
         break;
     case S_FM:                                  /* two pairs of sines, one bending the other in each; what moves, moved
-                                                 * along the block to where voice_block put it */
+                                                 * along the block to where voice_block put it. A pair at a time, then
+                                                 * the level: a loop with everything in it has more to keep than the
+                                                 * chip has registers for */
         {
+            static int32_t pa[HALF_FRAMES], pb[HALF_FRAMES];    /* (only ever the audio interrupt's) */
             const fmp_t *f = &FMP[v->var];
             uint32_t ph3 = v->ph3, ph4 = v->ph4, i1 = (inc >> 1) * f->m1, h2 = (f->det ? inc + (inc >> f->det) : inc) >> 1;
-            uint32_t i3 = h2 * f->c2, i4 = h2 * f->m2, q;
-            int32_t left = n > i ? (int32_t)(n - i) : 1, d1 = v->mp[0], d2 = v->mp[1], l2 = v->mp[2], fb = v->fb;
-            int32_t s1 = (v->mv[0] - d1) / left, s2 = (v->mv[1] - d2) / left, s3 = (v->mv[2] - l2) / left;
-            int32_t m = v->fm, m0 = v->fm0, a, b;
-            for (; i < n; i++) {
-                ENV(); ph += inc; ph2 += i1; ph3 += i3; ph4 += i4; d1 += s1; d2 += s2; l2 += s3;
-                q = ph4 + (uint32_t)((m + m0) >> 1) * (uint32_t)fb;
-                m0 = m; m = SINE_AT(q);
-                q = ph3 + (uint32_t)m * (uint32_t)d2;       /* (unsigned: a phase goes round) */
-                b = (SINE_AT(q) * l2) >> 15;
-                q = ph + (uint32_t)SINE_AT(ph2) * (uint32_t)d1;
-                a = SINE_AT(q);
-                if (f->wide) {                  /* (the first in the middle, so the bass is; a quarter of the second left) */
-                    out[2u * i] += ((a + (b >> 2)) >> 1) * amp >> 15; out[2u * i + 1u] += ((a + b) >> 1) * amp >> 15;
-                } else { s = ((a + b) >> 1) * amp >> 15; MIX(s); }
+            uint32_t i3 = h2 * f->c2, i4 = h2 * f->m2, j, q;
+            int32_t left = n > i ? (int32_t)(n - i) : 1, d = v->mp[0], sd = (v->mv[0] - d) / left, l2, s2;
+            for (j = i; j < n; j++) {
+                ph += inc; ph2 += i1; d += sd;
+                x = SINE_AT(ph2);
+                q = ph + (uint32_t)x * (uint32_t)d;     /* (unsigned: a phase goes round) */
+                pa[j] = SINE_AT(q);
             }
-            v->ph3 = ph3; v->ph4 = ph4; v->fm = m; v->fm0 = m0;
+            d = v->mp[1]; sd = (v->mv[1] - d) / left; l2 = v->mp[2]; s2 = (v->mv[2] - l2) / left;
+            if (v->fb) {
+                int32_t m = v->fm, m0 = v->fm0, fb = v->fb;
+                for (j = i; j < n; j++) {
+                    ph3 += i3; ph4 += i4; d += sd; l2 += s2;
+                    q = ph4 + (uint32_t)((m + m0) >> 1) * (uint32_t)fb;
+                    m0 = m; m = SINE_AT(q);
+                    q = ph3 + (uint32_t)m * (uint32_t)d;
+                    pb[j] = (SINE_AT(q) * l2) >> 15;
+                }
+                v->fm = m; v->fm0 = m0;
+            } else
+                for (j = i; j < n; j++) {
+                    ph3 += i3; ph4 += i4; d += sd; l2 += s2;
+                    x = SINE_AT(ph4);
+                    q = ph3 + (uint32_t)x * (uint32_t)d;
+                    pb[j] = (SINE_AT(q) * l2) >> 15;
+                }
+            v->ph3 = ph3; v->ph4 = ph4;
             for (q = 0; q < 3u; q++) v->mp[q] = v->mv[q];
+            if (f->wide)                        /* (the first in the middle, so the bass is; a quarter of the second left) */
+                for (; i < n; i++) {
+                    ENV();
+                    out[2u * i] += ((pa[i] + (pb[i] >> 2)) >> 1) * amp >> 15; out[2u * i + 1u] += ((pa[i] + pb[i]) >> 1) * amp >> 15;
+                }
+            else
+                for (; i < n; i++) { ENV(); s = ((pa[i] + pb[i]) >> 1) * amp >> 15; MIX(s); }
         }
         break;
     default:                                    /* S_BASS: a triangle with a little square, dull */
@@ -3190,7 +3210,7 @@ static void job_do(void)                        /* (all is silent: the flash may
  * takes: NOW (the last quarter second on the whole), MOST (its longest block) and WORST since the last change, out of
  * 100; at 100 a block is late and is heard as a crackle (BROKE UP counts them). Nothing is saved; switch off to
  * leave. (The time after app_audio, the MASTER knob and the USB audio, is not counted: a few in 100 more) */
-static uint32_t au_pct(uint32_t t) { return t * 441u / (HALF_FRAMES * 240u); }   /* ticks of a block -> of 100 */
+static uint32_t au_pct(uint32_t t) { return t * 441u / (HALF_FRAMES * 2400u); }  /* ticks (24 a us) of a block -> of 100 */
 static uint32_t vt_ink(uint32_t pc) { return pc < 50u ? K_PLAY : pc < 90u ? K_WARN : K_RECORD; }
 static void vt_meter(int32_t y, const char *what, uint32_t pc)
 {

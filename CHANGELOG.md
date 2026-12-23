@@ -10,6 +10,8 @@ Every Twirl release. Identity: FM-1_928Y for release 0.Y. The base's own history
   is brighter as well as louder. After CLAV in PRESETS, each with its own picture; the other sounds are as they were.
   A song that uses them needs this version or later.
 
+- **The voice test counts right.** Its NOW, MOST and WORST showed ten times too much (506 for 50.6 of 100).
+
 ## 0.3
 
 The third release (2026-12-23). Tried on a real FM-1 before it was released.

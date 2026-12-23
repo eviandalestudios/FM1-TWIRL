@@ -126,8 +126,8 @@ Roughly in order of how much they add for how much they cost.
       screen says SWING 2 under the tempo. (2026-12-14)
 - [x] Long patterns: 1, 2 or 4 bars, an advanced option (OCT- and OCT+ together); five tracks (PAD; a sixth, BELL, taken out again 2026-12-14 as six looked squished).
       (2026-12-06)
-- [ ] **Fuller FM voices.** Built 2026-12-23 (four sines a note: PIANO, BRASS, SLAP, CLOUD, MAGIC); still to be timed
-      on the FM-1 (the voice test) and listened to. What it was for: five of the sounds are two sines, one bending the other. The FM-1 is an FM
+- [ ] **Fuller FM voices.** Built 2026-12-23 (four sines a note: PIANO, BRASS, SLAP, CLOUD, MAGIC); timed on
+      the FM-1 at 51 of 100 with 16 voices and the drums, made a fifth lighter since; to be timed again and listened to. What it was for: five of the sounds are two sines, one bending the other. The FM-1 is an FM
       synth with more of them a voice; a fuller voice with a few named sounds, not an editor, if the chip has the
       time for it. (L)
 - [x] A job for LFO: on the sound's screen it is the siren (above); elsewhere it opens the songs. (2026-12-14)

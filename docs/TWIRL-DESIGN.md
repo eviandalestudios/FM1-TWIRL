@@ -735,10 +735,11 @@ The sounds there were are as they were.
   CHIME. MY 1..8 stay at 40..47 and songs stay version 7. An older Twirl does not open a song that uses them.
 - **Harder is brighter:** a LOUD note, or a MIDI key hit hard, bends the pairs further; a SOFT one less.
 - **High notes stay clean:** a pair is bent no further than keeps its overtones under 20 kHz.
-- **Cost:** ten voices count about 1040 (PIANO) and 1080 (CLOUD) instructions a sample under valgrind; PIPES 640. But
-  the sines are read from a table (`TAB_SINE`), and on the FM-1 the table waves cost far less than their count: SAX,
-  632, took 0.37 ms where PIPES took 1.09. **Not yet timed on the FM-1**: the voice test, PIANO, 16 voices, PLAY for
-  the drums, WORST under 50.
+- **Cost, timed on the FM-1 (2026-12-23):** 16 voices and the drums took 50.6 (PIANO) and 51.1 (CLOUD) of 100 of a
+  block at their longest, a hair over the half the base asks for; nothing broke up. (The voice test showed 506 and 511:
+  it counted in thousandths. It now counts in hundredths, as it says.) So the voice was made lighter with the same
+  sound, sample for sample: a pair at a time, then the level, and a sine table with each point's step beside it. Ten
+  voices count about 830 and 900 instructions a sample under valgrind, a fifth less. **To be timed again.**
 - Nobody has heard them yet: the patches were made from how such sounds are built and measured on a computer.
   `tests/scripts/foursine.txt` plays each, then the demo song with four of them; `tests/fm_test.py` measures them.
 

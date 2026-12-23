@@ -129,8 +129,10 @@ def c_text(t):
            " * there. [timbre: 0 how a note starts, 1 how it goes on][octave of the note, from %d][point] */" % O0,
            "#define TAB_N %du" % N, "#define TAB_NB %du" % NB, "#define TAB_O0 %du" % O0]
     c = [round(32767 * math.sin(2 * math.pi * i / N)) for i in range(N + 1)]
-    out.append("static const int16_t TAB_SINE[TAB_N + 1] = {   /* a plain sine, for the four-sine voice (S_FM) */")
-    out += ["    " + ", ".join("%d" % v for v in c[i:i + 16]) + "," for i in range(0, N + 1, 16)] + ["};"]
+    c = [(b - a) * 65536 + (a & 0xFFFF) for a, b in zip(c, c[1:])]
+    out += ["/* a plain sine, for the four-sine voice (S_FM): each point in the low half, how far on to the next in the high */",
+            "static const int32_t TAB_SINE[TAB_N] = {"]
+    out += ["    " + ", ".join("%d" % v for v in c[i:i + 8]) + "," for i in range(0, N, 8)] + ["};"]
     for name in WAVES:
         out.append("static const int16_t TAB_%s[2][TAB_NB][TAB_N + 1] = {" % name)
         for st in "AB":
