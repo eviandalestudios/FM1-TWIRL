@@ -100,6 +100,8 @@ def main():
     assert src[slot] and (src[slot + 1] | src[slot + 2] << 8 | src[slot + 3] << 16) == SIZE6, "a version 7 song in place 1"
     song = bytearray(src[slot + 4: slot + 4 + SIZE6])
     assert le(song, 0) == V7
+    for p in range(NPAT):                           # (PAD empty, as in the songs of four tracks: they had none)
+        song[L6["pats"] + p * L6["pat"] + 4] = 0
     mine = bytearray(song)                          # (its LEAD on MY 1, as MAKE A SOUND left it)
     assert mine[L6["snd"] + LEAD] == MY0, "LEAD on MY 1 (%d)" % MY0
     mine6 = bytearray(mine); mine6[0:4] = V6.to_bytes(4, "little"); mine6[L6["snd"] + LEAD] = 23   # (MY 1 was 23)

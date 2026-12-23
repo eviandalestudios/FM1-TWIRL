@@ -435,7 +435,8 @@ screens; `recl.txt` keeps one with SAVE.
 
 - Opening another song keeps the open one first, if anything was done to it since it was last saved. A new song
   nothing was done to is not kept: its place is free again.
-- A new song is empty: one bar of pattern A, the tempo and the sounds of the demo song.
+- A new song is empty: one bar of pattern A, at 100, KEYS on BELL. (The demo song has its own tempo, sound on KEYS and
+  levels.)
 - SEL on the songs' screen copies the song under the cursor, as it stands, into the next free place, and puts the
   cursor on the copy. (Copying a song that is not the open one uses the spare place, so the song erased last can
   no longer be brought back.)
@@ -449,7 +450,9 @@ screens; `recl.txt` keeps one with SAVE.
   a byte of the song (`pic`) that was padding, so the layout is still version 7's and older songs have none.
 - All of this writes the flash, which stalls the sound: the music is stopped and every voice cut first, and the
   write happens on the pass when all is silent (`job_ask`, `job_do` in `twirl.c`).
-- On the first day the demo song is in place 1 and is kept by itself after two quiet seconds.
+- On the first day the demo song is in place 1 and is kept by itself after two quiet seconds. It is a bright dance-pop
+  tune of our own in C at 120 BPM: A B A C (C G, Am F, C G, F G), a kick on every beat and claps, BASS in octaves, KEYS'
+  chords in BEES, PAD held softly under them. Patterns D to H are empty, for the lessons and for her.
 - When the FM-1 is switched on, the song that was open is open again.
 
 ## Back to new

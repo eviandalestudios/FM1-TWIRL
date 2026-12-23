@@ -28,5 +28,5 @@
 6600 btn 12
 6700 btn 9
 6900 btn 7
-8300 shot
-8500 end
+9300 shot
+9500 end
