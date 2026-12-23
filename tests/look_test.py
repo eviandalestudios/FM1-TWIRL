@@ -53,7 +53,7 @@ SHOTS = {            # tests/scripts/<name>.txt: the time of a shot -> the scree
     "chords": {2500: "chord-1", 4200: "chord-2"},
     "stay": {2600: "stay-1", 4300: "stay-2"},
     # the count-in: REC on; its first beat; its third; the pattern on its third step, recording
-    "rec": {1700: "rec-armed", 2100: "count-1", 3300: "count-3", 4575: "rec-step-3"},
+    "rec": {1700: "rec-armed", 2100: "count-1", 3050: "count-3", 4120: "rec-step-3"},
     # switched off and on (the runs share what is saved): the lesson done is still done, the sound as it was left;
     # then the song that was open is open, the other beside it
     "keep": {1800: "lessons-soundl", 2200: "soundl-done"},
@@ -66,7 +66,7 @@ SHOTS = {            # tests/scripts/<name>.txt: the time of a shot -> the scree
     # BASS AND BEAT: started; the drums open; a beat in, the bass open with its boxes; the four notes; the lessons
     "bassl": {2000: "bassl-1", 3200: "bassl-2", 5600: "bassl-4", 6600: "bassl-8", 8800: "lessons-bassl"},
     # A TUNE ON TOP: started; the song's screen; HAPPY, LEAD to pick; four notes on LEAD; the lessons, DONE on it
-    "tunel": {2000: "tunel-1", 3200: "tunel-2", 4600: "tunel-4", 5700: "tunel-6", 8300: "lessons-tunel"},
+    "tunel": {2000: "tunel-1", 3200: "tunel-2", 4600: "tunel-4", 5700: "tunel-6", 9300: "lessons-tunel"},
     # accents: a LOUD kick and a plain one on the drums; a LOUD C4 on LEAD
     "accent": {2900: "accent-drums", 5200: "accent-lead"},
     # soft notes: a SOFT kick and a plain one on the drums; a SOFT C4 on LEAD
@@ -81,7 +81,7 @@ SHOTS = {            # tests/scripts/<name>.txt: the time of a shot -> the scree
               7400: "along-miss", 7700: "tunes-twinkle", 49000: "tunes-done"},
     # six tracks and long patterns: A two bars; PAD's second bar, a note put in; the tracks on that bar; playing it;
     # one bar and FX: two again
-    "long": {2300: "long-song", 3100: "long-edit", 3400: "long-tracks", 6500: "long-playing", 9800: "long-song"},
+    "long": {2300: "long-song", 3100: "long-edit", 3400: "long-tracks", 6070: "long-playing", 9800: "long-song"},
     # back to new: ARP held through the opening screen
     "new": {1800: "like-new"},
 }

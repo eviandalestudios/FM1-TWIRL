@@ -32,12 +32,12 @@ SET = """(name) => {
   const o = {}, ui = f.ui, shelf = f.shelf;
   let song = f.song;
   const les = (which, step) => Object.assign(f.lesson, {on:true, which, step});
-  const hits = (d, steps) => steps.forEach(s => song.p[2].t[0].push({s, l:1, n:d}));
-  const copyA = () => { song.p[2] = JSON.parse(JSON.stringify(song.p[0])); };
+  const hits = (d, steps) => steps.forEach(s => song.p[3].t[0].push({s, l:1, n:d}));
+  const copyA = () => { song.p[3] = JSON.parse(JSON.stringify(song.p[0])); };
   if (name === 'boot') o.boot = true;
   if (name === 'notes-pitched') Object.assign(ui, {view:'edit', tr:2, cur:4});
   if (name === 'notes-drum') Object.assign(ui, {view:'edit', tr:0, cur:4});
-  if (name === 'empty') ui.pat = 2;
+  if (name === 'empty') ui.pat = 3;
   if (name === 'song' || name === 'toast') ui.view = 'song';
   if (name === 'toast') o.toast = ['SAVED', 'ok'];
   if (name === 'playing') Object.assign(f.play, {on:true, vStep:6, vPat:0});
@@ -52,9 +52,9 @@ SET = """(name) => {
   if (name === 'lesson-5') { Object.assign(ui, {view:'edit', tr:3}); les(0, 4); }
   if (name === 'lesson-8') { Object.assign(ui, {view:'edit', tr:3, cur:3}); ui.last[3] = 50; les(0, 7); }
   if (name === 'lesson-10') { Object.assign(ui, {view:'song', tr:3}); les(0, 9); }
-  // MAKE A BEAT (tests/scripts/beat.txt): in pattern C, the drums
+  // MAKE A BEAT (tests/scripts/beat.txt): in pattern D, the drums
   if (name.indexOf('beat-') === 0 || name === 'lessons-beat') {
-    Object.assign(ui, {view:'edit', pat:2, tr:0});
+    Object.assign(ui, {view:'edit', pat:3, tr:0});
     const n = name === 'beat-1' ? 1 : name === 'beat-2' ? 2 : name === 'beat-3' ? 3 : name === 'beat-4' ? 4 : 5;
     if (n >= 3) { hits(0, [0, 4, 8, 12]); ui.cur = 13; ui.last[0] = 0; }
     if (n >= 4) { hits(2, [4, 12]); ui.last[0] = 2; }
@@ -66,13 +66,13 @@ SET = """(name) => {
     if (name === 'beat-done' || name === 'lessons-beat') shelf.learnt = 2; else les(1, [0, 1, 2, 7, 8][n - 1]);
     if (name === 'lessons-beat') ui.view = 'lessons';
   }
-  // MAKE A SONG (tests/scripts/songl.txt): A copied to C, a note more in the copy, the copy added as a fifth bar
+  // MAKE A SONG (tests/scripts/songl.txt): A copied to D, a note more in the copy, the copy added as a fifth bar
   if (name.indexOf('songl-') === 0 || name === 'lessons-songl') {
     const n = name === 'songl-1' ? 1 : name === 'songl-5' ? 5 : name === 'songl-7' ? 7 : name === 'songl-9' ? 9 : name === 'songl-10' ? 10 : 11;
-    if (n >= 7) { copyA(); Object.assign(ui, {view:'edit', pat:2}); }
-    if (n >= 9) { song.p[2].t[2].push({s:0, l:2, n:62}); Object.assign(ui, {view:'song', cur:2}); ui.last[2] = 62; }
+    if (n >= 7) { copyA(); Object.assign(ui, {view:'edit', pat:3}); }
+    if (n >= 9) { song.p[3].t[2].push({s:0, l:2, n:62}); Object.assign(ui, {view:'song', cur:2}); ui.last[2] = 62; }
     if (n >= 10) ui.slot = 4;
-    if (n >= 11) song.chain.push(2);
+    if (n >= 11) song.chain.push(3);
     if (name === 'songl-1') o.toast = ['MAKE A SONG', 'info'];
     if (name === 'songl-done' || name === 'lessons-songl') shelf.learnt = 4; else les(2, n - 1);
     if (name === 'lessons-songl') ui.view = 'lessons';
@@ -231,7 +231,7 @@ SET = """(name) => {
   if (name === 'lessons-along') Object.assign(ui, {view:'lessons', lsn:8});
   if (name === 'tunes' || name === 'tunes-twinkle' || name === 'tunes-done') ui.view = 'game';
   if (name === 'tunes-twinkle') ui.gm = 1;
-  if (name === 'tunes-done') { f.gm.of[0] = 28; }
+  if (name === 'tunes-done') { f.gm.of[0] = 25; }
   if (name.indexOf('along-') === 0) {
     const at = {'along-count':[-90, 1, 0, 0, 0, 0], 'along-caught':[32, 0, 2, 2, 1, 2], 'along-3':[76, 0, 3, 3, 0, 3],
                 'along-miss':[94, 0, 3, 0, 2, 4]}[name];
@@ -246,8 +246,8 @@ SET = """(name) => {
     shelf.long = true; song.bars[0] = 2;
     if (name === 'long-song') Object.assign(ui, {view:'song', slot:0});
     else {
-      Object.assign(ui, {view:'edit', tr:4, cur:16}); f.frame({});   /* (the window fitted to the empty bar first) */
-      song.p[0].t[4].push({s:16, l:2, n:48}); ui.last[4] = 48;
+      Object.assign(ui, {view:'edit', tr:4, cur:16}); f.frame({});   /* (the window fitted to the pattern first) */
+      f.keyDown(7); f.keyUp(7);        /* (C3, put in as she would: the window moves to show it) */
       Object.assign(ui, {view:name === 'long-edit' ? 'edit' : 'tracks', tr:4, cur:18});
       if (name === 'long-playing') Object.assign(f.play, {on:true, vStep:20, vPat:0});
     }
@@ -272,10 +272,10 @@ SET = """(name) => {
     if (name === 'lessons-mine') { shelf.learnt = 32; ui.view = 'lessons'; }
     else les(5, {'mine-1':0, 'mine-3':2, 'mine-5':4, 'mine-7':6, 'mine-8':7}[name]);
   }
-  // BASS AND BEAT (tests/scripts/bassl.txt): started, in pattern C; its drums open; ROCK put in, the bass open: boxes on
+  // BASS AND BEAT (tests/scripts/bassl.txt): started, in pattern D; its drums open; ROCK put in, the bass open: boxes on
   // 1 2 3 4; C on each beat (C2: BASS is two octaves down); over: the lessons, DONE on it
   if (name.indexOf('bassl-') === 0 || name === 'lessons-bassl') {
-    Object.assign(ui, {pat:2, tr:0, cur:0, len:4});
+    Object.assign(ui, {pat:3, tr:0, cur:0, len:4});
     if (name === 'bassl-1') o.toast = ['BASS AND BEAT', 'info'];
     if (name !== 'bassl-1') ui.view = 'edit';
     if (name === 'bassl-4' || name === 'bassl-8') { f.turn('K4', 1); f.turn('ALGORITHM', 1); f.frame({}); }

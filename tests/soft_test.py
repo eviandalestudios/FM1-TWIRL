@@ -27,7 +27,7 @@ def main():
     def peak(ms, long):
         return max(abs(v) for v in x[(ms - 50) * FS // 1000:(ms + long) * FS // 1000])   # (from a little before)
 
-    soft, plain = peak(7000, 400), peak(7600, 400)      # 100 BPM: step 5 is 600 ms after step 1
+    soft, plain = peak(7000, 400), peak(7500, 400)      # 120 BPM: step 5 is 500 ms after step 1
     hit = {v: peak(t, 400) for v, t in ((127, 9500), (100, 10000), (50, 10500), (1, 11000))}
     bad = 0
     for what, r, lo, hi in (("SOFT, of plain", soft / plain, 0.58, 0.67), ("velocity 100, of plain", hit[100] / plain, 0.97, 1.03),

@@ -25,7 +25,7 @@ def main():
     x = a[0::2]
     t0 = 5300 * FS // 1000
     on = next(j for j in range(t0, len(x)) if abs(x[j]) > 2000)   # the first kick
-    step = 60 * FS // (100 * 4)                                    # 100 BPM: a sixteenth
+    step = 60 * FS // (120 * 4)                                    # 120 BPM: a sixteenth
     loud = max(abs(v) for v in x[on:on + step])
     plain = max(abs(v) for v in x[on + 4 * step - step // 4:on + 5 * step])
     r = loud / max(plain, 1)
