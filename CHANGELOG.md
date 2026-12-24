@@ -3,7 +3,9 @@
 Every Twirl release. Identity: FM-1_928Y for release 0.Y. The base's own history is in
 [docs/DINGHY-CHANGELOG.md](docs/DINGHY-CHANGELOG.md).
 
-## Next
+## 0.4
+
+The fourth release, the Christmas version (2026-12-24). Tried on a real FM-1 before it was released.
 
 - **Every older sound is cleaner.** The same sounds, better made. The square, saw and triangle ones (BEEP, FLUTE, BUZZ,
   BASS, GAME, HORN, BOT and the rest) had false tones in them, loudest on high notes; those are gone, or far down in

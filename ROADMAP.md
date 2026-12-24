@@ -75,8 +75,8 @@ Nobody has listened to Twirl's sounds yet. The numbers are right, and the tests 
 - [x] The level knob in more useful steps (2.5 dB each, so 1 is still clearly heard), and level 0 a true mute:
       BASS MUTED, its colour bar grey, and its keys silent (BASS IS MUTED; the notes still go in).
 
-- [ ] Time the cleaner sounds on the FM-1 (the voice test, 16 voices and the drums): WORST under 50, BROKE UP 0. BELL 42
-      and BRASS 40 (2026-12-23); SEAL took 56, has been made lighter since, and is to be timed again. (S)
+- [x] Timed the cleaner sounds on the FM-1 (the voice test, 16 voices and the drums): WORST under 50, BROKE UP 0. BELL 42
+      and BRASS 40 (2026-12-23); SEAL took 56, was made lighter, and takes 47 (2026-12-24). (S)
 
 Done when: the demo song sounds like something one would want to add to.
 
@@ -173,6 +173,7 @@ Then:
 - [x] Tag `v0.1` (2026-12-06): released `twirl.fwsc`, attested by `zvenson/fm1-build@v1`.
 - [x] Tag `v0.2` (2026-12-15): five tracks, the bigger kit, new sounds, swing, accents, song pictures, eight lessons.
 - [x] Tag `v0.3` (2026-12-23): the poppier first song, a quicker screen, soft notes, MIDI velocity.
+- [x] Tag `v0.4` (2026-12-24, the Christmas version): five fuller sounds, every older sound cleaner, smoother loud notes.
 - [x] Send the form at thefirmwarehub.com/submit (2026-12-06); `verify` (hub-f7a4a211) in `fmhub.json`. Eric still
       opens the confirmation link in the hub's e-mail: the check starts only then.
 - [ ] Nice to have on the card: the quick-reference card as `cheat`, the prototype hosted somewhere public as

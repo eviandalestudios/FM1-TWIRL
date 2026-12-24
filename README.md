@@ -5,7 +5,7 @@
 Twirl turns the FM-1 into a five-track song maker that a child can read. Tracks run left to right as coloured
 lanes, notes are blocks you drop in with the keys, and patterns chain into a song.
 
-> **Status: runs on a real FM-1.** Release 0.3 (2026-12-23) is on the [Firmware Hub](https://thefirmwarehub.com/firmware/twirl/),
+> **Status: runs on a real FM-1.** Release 0.4 (2026-12-24) is on the [Firmware Hub](https://thefirmwarehub.com/firmware/twirl/),
 > tried on an FM-1 with the newer flash chip, from the official V15. The tracker runs and wears its own look: the
 > screens, note entry, recording with a count-in, eight songs, sounds to shape, a drum kit, lessons and a play-along
 > game. The screens below are the firmware's own, from its host run on a computer. What comes next is in
@@ -36,7 +36,7 @@ Twirl is an unofficial firmware. It is not made or endorsed by M-VAVE.
 - **Thirty sounds and a ten-piece drum kit** (kick, three toms, snare, clap, two hats, crash, ride): BEEP, FLUTE, BUZZ, BELL, BASS, and seventeen more made from the same
   five (GAME, HONK, MOON, UFO, HORN, BEES, STAR, XYLO, HARP, PIPES, TUBA, and four whose pitch slides into the
   note: ZAP, JUMP, BOMB, SLIDE), plus SEAL (a ghostly sung "ah"), SAX (an e-sax) and BOT (a fuzzy synced-saw riff
-  sound), SIREN (its pitch wailing up and down) CLAV (a funky clavinet), and five made of four sine
+  sound), SIREN (its pitch wailing up and down), CLAV (a funky clavinet), and five made of four sine
   waves a note, brighter the harder a MIDI key is hit: PIANO (an electric piano), BRASS, SLAP (a slapped bass), CLOUD
   (a slow pad) and MAGIC (chimes). No samples: each is worked out as it plays.
 - **Sounds to shape:** ENV opens a track's sound, and the four knobs become START (how fast a note comes in),
