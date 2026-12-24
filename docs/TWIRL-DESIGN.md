@@ -776,7 +776,7 @@ The sounds are the same ones, made better; songs and MY sounds are kept as they 
   chord is struck, while both of its timbres sound; the passes of the day before made it lighter only once a note held
   (counted then: 1937 instructions a sample as struck before them, 2037 after), and moving the pitch in steps made it 2225.
   Now a table wave's pitch moves frame by frame in one go, and the air is worked out once a block for all the voices
-  (`air_make`): 1827 as struck, 1202 held (was 1505), and band by band the sound is as it was. Not timed again yet.
+  (`air_make`): 1827 as struck, 1202 held (was 1505), and band by band the sound is as it was. Timed again on the FM-1 (2026-12-24): 47 of 100, nothing broke up.
   Count the dearest block, not the average, when something is to be made lighter.
 - `tests/clean_test.py` measures it.
 
