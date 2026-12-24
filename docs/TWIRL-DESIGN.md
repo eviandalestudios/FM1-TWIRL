@@ -771,7 +771,13 @@ The sounds are the same ones, made better; songs and MY sounds are kept as they 
   read at the nearest point of their table: reading between would put it over half a block again.
 - **Cost:** 16 voices under valgrind, instructions a sample, before and after: BEEP 315, 546; BASS 506, 760; BEES 475,
   1128; BOT 811, 1133; BELL and PIPES 1069, about 1490; PIANO 1357, 1393; the ten drums at once 459, 502. PIANO at 1357 took 44
-  of 100 on the FM-1 with the drums, so the dearest should stay under 50. Not yet timed on the chip.
+  of 100 on the FM-1 with the drums, so the dearest should stay under 50.
+- **Timed on the FM-1 (2026-12-23), WORST of 100, nothing broke up:** BELL 42, BRASS 40, SEAL 56. SEAL's worst is as a
+  chord is struck, while both of its timbres sound; the passes of the day before made it lighter only once a note held
+  (counted then: 1937 instructions a sample as struck before them, 2037 after), and moving the pitch in steps made it 2225.
+  Now a table wave's pitch moves frame by frame in one go, and the air is worked out once a block for all the voices
+  (`air_make`): 1827 as struck, 1202 held (was 1505), and band by band the sound is as it was. Not timed again yet.
+  Count the dearest block, not the average, when something is to be made lighter.
 - `tests/clean_test.py` measures it.
 
 ## A bigger kit

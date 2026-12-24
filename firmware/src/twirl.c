@@ -623,6 +623,27 @@ static const fmp_t FMP[] = {
 static const uint16_t BR_FM[9] = {40, 90, 140, 195, 256, 320, 390, 465, 540};   /* (of 256) */
 static const uint16_t BR_TAB[9] = {2600, 4200, 6500, 9500, 14000, 19000, 25000, 32767, 32767};
 
+/* the choir's air (S_TAB, ens): noise between two filters, 2.5 and 9 kHz, worked out once a block for every voice that
+ * asks for it, and the last AIR_N frames of it kept. A note hears it from a place that goes by the block it started in:
+ * the notes of a chord breathe as one, others each their own. One for each voice cost as much as its sung part */
+#define AIR_N 4096u                             /* (whole blocks) */
+static int16_t air_nz[AIR_N];
+static uint32_t air_w, air_blk;                 /* where the next block of it goes; the blocks so far */
+static void air_make(void)
+{
+    static uint32_t nz = 0x9E3779B9u;
+    static int32_t n1, n2;
+    int16_t *q = &air_nz[air_w];
+    uint32_t i;
+    for (i = 0; i < HALF_FRAMES; i++) {
+        nz ^= nz << 13; nz ^= nz >> 17; nz ^= nz << 5;
+        n1 += ((((int32_t)nz >> 17) - n1) * 24000) >> 15; n2 += ((n1 - n2) * 10000) >> 15;
+        q[i] = (int16_t)(n1 - n2);
+    }
+    air_w = (air_w + HALF_FRAMES) % AIR_N;
+}
+static uint32_t air_late(void) { return air_blk * 1187u % (AIR_N - HALF_FRAMES); }   /* how far back a note starting now hears it */
+
 /* what a note is started with, beside live (1: under a finger): LOUD and SOFT, as X_LOUD and X_SOFT (half as loud again;
  * five eighths); and how hard a MIDI keyboard's key was hit, VEL(1..127): 100 is as the FM-1's own keys, 127 as LOUD,
  * and down to a quarter */
@@ -728,7 +749,7 @@ static void voice_start(uint32_t trk, uint32_t note, uint32_t wait, uint32_t tic
         p->var = (uint8_t)(sd->var % (sizeof TABW / sizeof TABW[0]));
         p->tb = (uint8_t)(o < TAB_O0 + 1u ? 0u : o - TAB_O0 - 1u >= TAB_NB ? TAB_NB - 1u : o - TAB_O0 - 1u);
         p->tone = BR_TAB[br]; p->tone2 = TABW[p->var].breath;
-        if (!p->on) { p->env = p->lp3 = 0; p->bp = p->bp2 = 0; p->bp3 = 0x40000000; p->ph3 = 0xA0000000u; }
+        if (!p->on) { p->env = p->lp3 = 0; p->bp = (int32_t)air_late(); p->bp3 = 0x40000000; p->ph3 = 0xA0000000u; }
         else { p->env >>= 3; if (p->lp3 < 0 || p->lp3 > 32767) p->lp3 = p->env; }
         break;
     }
@@ -1038,48 +1059,55 @@ static void voice_run(voice_t *v, int32_t *out, uint32_t i, uint32_t n, uint32_t
         {
             const int16_t *ta, *tb;
             int32_t m = v->lp3, dm = (k - m) / (int32_t)rem, nl = v->tone2, a, b, last = n - i == rem;
-            uint32_t nz = ph2 ? ph2 : 0x9E3779B9u, o = v->tb, f;
-            while (o < TAB_NB - 1u && inc - (inc >> 5) > INC_C9[11] >> (9u - TAB_O0 - o)) o++;   /* (slid up past its
+            uint32_t nz = ph2 ? ph2 : 0x9E3779B9u, o = v->tb, f = inc;
+            int32_t di = 0;                     /* (a moving pitch: along the block, a little every frame) */
+            if (v->inc0) { di = (int32_t)(inc - v->inc0) / (int32_t)rem; if (v->inc0 > inc) f = v->inc0; }
+            while (o < TAB_NB - 1u && f - (f >> 5) > INC_C9[11] >> (9u - TAB_O0 - o)) o++;   /* (slid up past its
                                                  * octave: a higher one's tables, with only the overtones that fit) */
             ta = TABW[v->var].t[0][o]; tb = TABW[v->var].t[1][o];
+            if (di) inc = v->inc0;
             if (TABW[v->var].ens) {             /* a choir: the second timbre three times, one at the note, one 7
-                                                 * cents sharp (left), one 7 cents flat (right), and air (n1 - n2:
-                                                 * noise between two filters, 2.5 and 9 kHz). In passes, as S_FM's: the
+                                                 * cents sharp (left), one 7 cents flat (right), and air (
+                                                 * the block's own, air_nz). In passes, as S_FM's: the
                                                  * three, then the first timbre while there is any of it, the air, the
                                                  * level */
-                uint32_t q = (uint32_t)v->bp3, iq = inc + (inc >> 8), q2 = v->ph3, iq2 = inc - (inc >> 8), c;
-                int32_t n1 = v->bp, n2 = v->bp2, air = TABW[v->var].air, m1;
+                uint32_t q = (uint32_t)v->bp3 - ph + 0x800000u, q2 = v->ph3 - ph + 0x800000u, iq = inc >> 8, ic = inc, c;
+                int32_t air = TABW[v->var].air, m1;
                 for (c = i, f = ph; c < n; c++) {
-                    f += inc; q += iq; q2 += iq2;
+                    f += ic; ic += (uint32_t)di; q += iq; q2 -= iq;     /* (q, q2: how far from the note's phase the two are) */
                     j = f >> 24;
                     b = tb[j] + (((tb[j + 1] - tb[j]) * (int32_t)(f >> 10 & 0x3FFFu)) >> 14);
-                    au_a[c] = (b + tb[(q + 0x800000u) >> 24]) >> 1; au_b[c] = (b + tb[(q2 + 0x800000u) >> 24]) >> 1;   /* (the
+                    au_a[c] = (b + tb[(f + q) >> 24]) >> 1; au_b[c] = (b + tb[(f + q2) >> 24]) >> 1;   /* (the
                                                  * two apart: the nearest point, half under the air) */
                 }
                 if (m < 32700 || k < 32700)     /* (else all the second timbre, this block: the first not read) */
-                    for (c = i, f = ph, m1 = m; c < n; c++) {
-                        f += inc; m1 += dm;
+                    for (c = i, f = ph, m1 = m >> 1, ic = inc; c < n; c++) {
+                        f += ic; ic += (uint32_t)di; m1 += dm >> 1;
                         j = f >> 24;
                         a = ta[j] + (((ta[j + 1] - ta[j]) * (int32_t)(f >> 10 & 0x3FFFu)) >> 14);
-                        au_a[c] = a + (((au_a[c] - a) * (m1 >> 1)) >> 14); au_b[c] = a + (((au_b[c] - a) * (m1 >> 1)) >> 14);
+                        au_a[c] = a + (((au_a[c] - a) * m1) >> 14); au_b[c] = a + (((au_b[c] - a) * m1) >> 14);
                     }
-                ph += inc * (n - i);
-                for (c = i; c < n; c++) {
-                    m += dm;
-                    nz ^= nz << 13; nz ^= nz >> 17; nz ^= nz << 5;
-                    n1 += ((((int32_t)nz >> 17) - n1) * 24000) >> 15; n2 += ((n1 - n2) * 10000) >> 15;
-                    x = ((n1 - n2) * (air + (((32767 - m) * nl) >> 15))) >> 14;
-                    au_a[c] += x; au_b[c] += x;
+                ph = f;
+                {
+                    const int16_t *nq = air_nz;
+                    uint32_t r = air_w + AIR_N - HALF_FRAMES - (uint32_t)v->bp + i;
+                    int32_t gn = (air + (((32767 - m) * nl) >> 15)) << 8, dg = -((dm * nl) >> 7);   /* (its level, in 1/256) */
+                    for (c = i; c < n; c++) {
+                        gn += dg;
+                        x = (nq[r++ % AIR_N] * (gn >> 8)) >> 14;
+                        au_a[c] += x; au_b[c] += x;
+                    }
+                    m += dm * (int32_t)(n - i);
                 }
                 for (; i < n; i++) {
                     ENV();
                     lp += (((au_a[i] * amp >> 15) - lp) * tone) >> 15; lp2 += (((au_b[i] * amp >> 15) - lp2) * tone) >> 15;
                     out[2u * i] += lp; out[2u * i + 1u] += lp2;
                 }
-                v->bp = n1; v->bp2 = n2; v->bp3 = (int32_t)q; v->ph3 = q2;
+                v->bp3 = (int32_t)(ph + q - 0x800000u); v->ph3 = ph + q2 - 0x800000u;
             }
             for (; i < n; i++) {
-                ENV(); ph += inc; m += dm;
+                ENV(); ph += inc; inc += (uint32_t)di; m += dm;
                 j = ph >> 24; f = (ph >> 10) & 0x3FFFu;
                 a = ta[j] + (((ta[j + 1] - ta[j]) * (int32_t)f) >> 14);
                 b = tb[j] + (((tb[j + 1] - tb[j]) * (int32_t)f) >> 14);
@@ -1162,7 +1190,7 @@ static void voice_render(voice_t *v, int32_t *out, uint32_t n)
         if (v->siren) inc += (uint32_t)(((int32_t)(inc >> 15) * sine(v->lph)) >> (9u - v->wob));
         else inc += (uint32_t)(((int32_t)(inc >> 15) * sine(lfo_ph)) >> (12u - v->wob));   /* (4, the flute's own: 7 cents) */
     }
-    if (!v->inc0 || v->inc0 == inc) voice_run(v, out, i, n, n - i, inc);
+    if (!v->inc0 || v->inc0 == inc || v->snd == S_TAB) voice_run(v, out, i, n, n - i, inc);
     else {                                      /* the pitch on its way: in steps too small to hear, not one a block */
         m = v->bq || v->siren ? 32u : 64u;
         d = (int32_t)(inc - v->inc0) / (int32_t)(n / m);
@@ -1487,6 +1515,9 @@ static void app_audio(int32_t *out, uint32_t n)
         sq_step = 0xFF; sq_beat = 0; sq_left = 0;
     }
     was_run = clk_run;
+    for (v = 0; v < NV; v++)
+        if (voice[v].on && voice[v].snd == S_TAB && TABW[voice[v].var].ens) { air_make(); break; }
+    air_blk++;
     lfo_ph += 129646000u;                       /* the wobble: 5.2 Hz (a block is 256 frames) */
     for (v = 0; v < NV; v++)
         if (voice[v].on) { voice_block(&voice[v]); voice_render(&voice[v], out, n); }
