@@ -1,0 +1,41 @@
+# The square, saw and triangle sounds on high notes, for tests/clean_test.py to measure in build/host/twirl.wav: LEAD's
+# sound open (ENV); from BEEP on, PRESETS on to each of the sounds clean_test.py lists, and C7 held a second over MIDI
+# (500 + 1500 n). Then eight notes of TUBA at once, hit hard: more than full scale holds (9500).
+# (buttons: 4 ENV, 7 GLO; encoders: 6 PRESETS; midi: 0x90 note on, 0x80 note off)
+100 btn 7
+200 btn 4
+500 midi 0x90 96 100
+1500 midi 0x80 96 0
+1900 enc 6 2
+2000 midi 0x90 96 100
+3000 midi 0x80 96 0
+3400 enc 6 2
+3500 midi 0x90 96 100
+4500 midi 0x80 96 0
+4900 enc 6 1
+5000 midi 0x90 96 100
+6000 midi 0x80 96 0
+6400 enc 6 1
+6500 midi 0x90 96 100
+7500 midi 0x80 96 0
+7900 enc 6 3
+8000 midi 0x90 96 100
+9000 midi 0x80 96 0
+9400 enc 6 6
+9500 midi 0x90 36 127
+9500 midi 0x90 48 127
+9500 midi 0x90 52 127
+9500 midi 0x90 55 127
+9500 midi 0x90 60 127
+9500 midi 0x90 64 127
+9500 midi 0x90 67 127
+9500 midi 0x90 72 127
+10500 midi 0x80 36 0
+10500 midi 0x80 48 0
+10500 midi 0x80 52 0
+10500 midi 0x80 55 0
+10500 midi 0x80 60 0
+10500 midi 0x80 64 0
+10500 midi 0x80 67 0
+10500 midi 0x80 72 0
+11500 end

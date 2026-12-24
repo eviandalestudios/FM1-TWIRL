@@ -75,6 +75,9 @@ Nobody has listened to Twirl's sounds yet. The numbers are right, and the tests 
 - [x] The level knob in more useful steps (2.5 dB each, so 1 is still clearly heard), and level 0 a true mute:
       BASS MUTED, its colour bar grey, and its keys silent (BASS IS MUTED; the notes still go in).
 
+- [ ] Time the cleaner sounds on the FM-1 (the voice test, 16 voices and the drums): WORST under 50, BROKE UP 0. BELL 42
+      and BRASS 40 (2026-12-23); SEAL took 56, has been made lighter since, and is to be timed again. (S)
+
 Done when: the demo song sounds like something one would want to add to.
 
 ## 3. More than one song

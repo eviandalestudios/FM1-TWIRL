@@ -5,9 +5,18 @@ Every Twirl release. Identity: FM-1_928Y for release 0.Y. The base's own history
 
 ## Next
 
+- **Every older sound is cleaner.** The same sounds, better made. The square, saw and triangle ones (BEEP, FLUTE, BUZZ,
+  BASS, GAME, HORN, BOT and the rest) had false tones in them, loudest on high notes; those are gone, or far down in
+  BOT. Slides, wobbles and the siren move smoothly, not in steps. BELL, STAR, XYLO and HARP have four sine waves a note
+  where they had two, and shimmer a little; PIPES and BEES are wider in headphones. The drums' levels fall smoothly.
+  Songs are not changed, and play with the cleaner sounds.
+
+- **Quiet stays fine, loud stays smooth.** With MASTER turned low the sound keeps its detail, and too many loud notes at
+  once are rounded off where they used to be cut flat and crackle.
+
 - **Five fuller sounds: PIANO, BRASS, SLAP, CLOUD and MAGIC.** Four sine waves a note where BELL and PIPES have two: an
   electric piano, a horn section, a slapped bass, a slow pad for chords, and chimes. A LOUD note, or a MIDI key hit hard,
-  is brighter as well as louder. After CLAV in PRESETS, each with its own picture; the other sounds are as they were.
+  is brighter as well as louder. After CLAV in PRESETS, each with its own picture.
   A song that uses them needs this version or later.
 
 - **The voice test counts right.** Its NOW, MOST and WORST showed ten times too much (506 for 50.6 of 100).
