@@ -6,3 +6,9 @@ build/
 app/build/
 # the firmware built for the player (app/build.gradle.kts, fm1Native): made from ../firmware at every build
 app/src/main/jniLibs/
+
+# signing keys never go in the repo
+keystore/
+*.jks
+*.keystore
+*.p12
