@@ -21,22 +21,10 @@ android {
         versionCode = appVersionCode
         versionName = "0.1.$appVersionCode"
     }
-    signingConfigs {
-        // One key for debug and release, kept in the repo (the repo is private): an update only installs over the
-        // app when it is signed with the same key. Move it to a secret before the repo goes public.
-        create("twirl") {
-            storeFile = rootProject.file("keystore/twirl.jks")
-            storePassword = providers.gradleProperty("TWIRL_STORE_PASSWORD").orNull ?: "twirlmustache"
-            keyAlias = "twirl"
-            keyPassword = providers.gradleProperty("TWIRL_KEY_PASSWORD").orNull ?: "twirlmustache"
-        }
-    }
     buildTypes {
-        debug { signingConfig = signingConfigs.getByName("twirl") }
-        release {
-            isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("twirl")
-        }
+        // No key here: the release APK comes out unsigned and is signed after the build, by the workflow, with the
+        // private key in the repo's secrets (android/README.md). Debug builds use this computer's own debug key.
+        release { isMinifyEnabled = false }
     }
     buildFeatures { buildConfig = true }
     compileOptions {

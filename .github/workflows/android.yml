@@ -1,5 +1,6 @@
 # Twirl for MustacheOS (android/): the unit tests, a song played start to end by the firmware built for this computer
-# (the test the player relies on: TWIRL_HOST), and the APK, signed with the app's own key (android/keystore).
+# (the test the player relies on: TWIRL_HOST), and the APK, on main signed with the app's private key (the
+# secrets TWIRL_KEYSTORE_BASE64 and TWIRL_KEYSTORE_PASSWORD: android/README.md, The signing key).
 # The firmware inside the APK is built from this commit's firmware/src by the NDK (android/app/build.gradle.kts).
 name: android
 
@@ -36,8 +37,23 @@ jobs:
               -PversionCode=$((1000 + GITHUB_RUN_NUMBER))
           grep -h -o 'the demo song[^<]*' app/build/test-results/testDebugUnitTest/*.xml || true
           mkdir -p out
-          cp app/build/outputs/apk/release/app-release.apk "out/twirl-mustache-$((1000 + GITHUB_RUN_NUMBER)).apk"
+          cp app/build/outputs/apk/release/app-release-unsigned.apk \
+             "out/twirl-mustache-$((1000 + GITHUB_RUN_NUMBER))-unsigned.apk"
           cp "${RUNNER_TEMP:-/tmp}/twirl-player-test/song.wav" out/demo-song-as-played.wav 2>/dev/null || cp /tmp/twirl-player-test/song.wav out/demo-song-as-played.wav
+
+      # Only this step sees the key. Without the secrets the APK stays unsigned (and is named so).
+      - name: Sign the APK
+        if: github.ref == 'refs/heads/main'
+        working-directory: android/out
+        env:
+          KEYSTORE_BASE64: ${{ secrets.TWIRL_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.TWIRL_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::warning::No signing key in the repo's secrets: the APK is unsigned and will not install"
+            exit 0
+          fi
+          bash "$GITHUB_WORKSPACE/android/sign.sh" twirl-mustache-*-unsigned.apk
 
       - uses: actions/upload-artifact@v4
         with:

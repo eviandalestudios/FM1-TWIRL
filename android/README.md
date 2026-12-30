@@ -35,8 +35,9 @@ Without them the kiosk hides the app and it cannot start. Build and install Must
 
 ## Build and install
 
-GitHub builds it on every push (`.github/workflows/android.yml`): the artifact `twirl-mustache` has the signed APK
-and `demo-song-as-played.wav`, the first-day demo song as the app plays it.
+GitHub builds it on every push (`.github/workflows/android.yml`): the artifact `twirl-mustache` has the APK
+(signed on `main`; unsigned on other branches, only to show that it builds) and `demo-song-as-played.wav`, the
+first-day demo song as the app plays it.
 
 On a computer: Android Studio's JDK 21, the SDK with the NDK `29.0.14206865` (SDK Manager > SDK Tools > NDK, side by
 side; the build compiles the firmware with it), then in `android/`: `gradlew assembleRelease`. Install over USB with
@@ -44,8 +45,19 @@ MustacheOS's USB debugging allowed (Maintenance):
 
     adb install -r twirl-mustache-NNNN.apk
 
-The APK is signed with `keystore/twirl.jks` (in the repo while it is private; move it to a secret before it is
-public). Every update must be signed with the same key.
+### The signing key
+
+The key is private and never goes in this repo. The workflow signs with two repo secrets: `TWIRL_KEYSTORE_BASE64`
+(a PKCS12 keystore, alias `twirl`, in base64) and `TWIRL_KEYSTORE_PASSWORD`. Keep a copy of both somewhere safe:
+GitHub never shows a secret again, and every update must be signed with the same key.
+
+`gradlew assembleRelease` on a computer makes an unsigned APK, which Android will not install; use
+`gradlew assembleDebug` to try something out, or sign it with the SDK's `apksigner`.
+
+Until 2026-12-30 the key was in this repo, so it is public for good: never trust or install an APK signed with it
+(certificate SHA-256 `c03961bb...d89c90`). The workflow refuses to use it. A copy of the app signed with the old key
+has to be uninstalled before a new one goes on, which erases the song backups kept in the app. The songs on the FM-1
+are not touched: plug it in and the new app backs them up again.
 
 ## Not known yet
 
